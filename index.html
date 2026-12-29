@@ -9,12 +9,12 @@
   <link rel="icon" type="image/png" href="/kohomada-brand.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@500;700;800&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="/src/style.css" />
   <link rel="stylesheet" href="/src/dashboard.css" />
   <link rel="stylesheet" href="/src/map.css" />
-  <script type="importmap">{"imports":{"react":"https://esm.sh/react@19.1.1","react-dom":"https://esm.sh/react-dom@19.1.1?external=react","react-dom/client":"https://esm.sh/react-dom@19.1.1/client?external=react","leaflet":"https://esm.sh/leaflet@1.9.4","react-leaflet":"https://esm.sh/react-leaflet@5.0.0?external=react,react-dom,leaflet"}}</script>
+  <script type="importmap">{"imports":{"react":"https://esm.sh/react@19.1.1","react-dom":"https://esm.sh/react-dom@19.1.1?external=react","react-dom/client":"https://esm.sh/react-dom@19.1.1/client?external=react","leaflet":"https://esm.sh/leaflet@1.9.4","react-leaflet":"https://esm.sh/react-leaflet@5.0.0?external=react,react-dom,leaflet","gsap":"https://esm.sh/gsap@3.12.7","gsap/ScrollTrigger":"https://esm.sh/gsap@3.12.7/ScrollTrigger","lenis":"https://esm.sh/lenis@1.1.20"}}</script>
 </head>
 <body>
   <svg width="0" height="0" class="sprite" aria-hidden="true">
@@ -38,6 +38,12 @@
     <symbol id="i-store" viewBox="0 0 24 24"><path d="M5 10.500V20h14v-9.500M3.500 8 5.500 4h13l2 4a2.800 2.800 0 0 1-5.600 0 2.900 2.900 0 0 1-5.800 0A2.800 2.800 0 0 1 3.500 8zM10 20v-5h4v5"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9m0-5v5h-5"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-linejoin="round" d="m12 4 2.500 5.200 5.700.8-4.100 4 1 5.700L12 17l-5.100 2.700 1-5.700-4.100-4 5.700-.8z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98m-.01-10.98-6.82 3.98"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
     <symbol id="c-barber" viewBox="0 0 48 48"><rect x="15" y="11" width="18" height="26" fill="#fff"/><path d="M15 19l18-8v5l-18 8zM15 35l18-8v5l-11 5h-7z" fill="#f4604e"/><path d="M15 27l18-8v5l-18 8z" fill="#0fb4c8"/><rect x="11.500" y="5" width="25" height="7.500" rx="3.750" fill="#4b0480"/><rect x="11.500" y="35.500" width="25" height="7.500" rx="3.750" fill="#4b0480"/></symbol>
     <symbol id="c-food" viewBox="0 0 48 48"><path d="M9 25a15 13 0 0 1 30 0z" fill="#fff"/><path d="M24 12a15 13 0 0 1 15 13H26c-5-3-6-9-2-13z" fill="#ffd91a"/><circle cx="17" cy="20" r="3" fill="#f4604e"/><path d="M27 21c2-4 6-5 9-4-1 4-4 6-9 4z" fill="#17a86b"/><path d="M4 24h40c0 9-6 16-13 17v2H17v-2C10 40 4 33 4 24z" fill="#4b0480"/></symbol>
     <symbol id="c-clothes" viewBox="0 0 48 48"><path d="M17 7 4 14l5 11 5-2v18h20V23l5 2 5-11-13-7a7 6 0 0 1-14 0z" fill="#4b0480"/><path d="M14 27h20v5H14z" fill="#ffd91a"/><path d="M14 34h20v3H14z" fill="#fff"/></symbol>
@@ -56,14 +62,18 @@
     <div class="wrap header-row">
       <a class="brand" href="#home" aria-label="Kohomada.lk home"><span class="brand-mark"></span><span class="brand-word">kohomada<b>.lk</b></span></a>
       <nav class="main-nav" id="mainNav" aria-label="Main">
-        <a href="#categories">Categories</a>
-        <a href="#businesses">Top places</a>
-        <a href="#owner">For business</a>
-        <button class="nav-dashboard" data-open-dashboard>Business dashboard</button>
+        <a href="#categories" data-i18n="navCategories">Categories</a>
+        <a href="#businesses" data-i18n="navTopPlaces">Top places</a>
+        <a href="#owner" data-i18n="navFreeListing">Free listing</a>
+        <button class="nav-dashboard" data-open-dashboard data-i18n="navDashboard">Business dashboard</button>
       </nav>
       <div class="header-actions">
         <button class="location-pill" id="locationBtn" aria-label="Change your town"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><b id="headerTown">Panadura</b></button>
-        <button class="owner-button" id="ownerBtn" data-open-dashboard>Business dashboard</button>
+        <button class="owner-button" id="ownerBtn" data-open-dashboard data-i18n="navDashboard">Business dashboard</button>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="si" aria-pressed="false">සිං</button>
+        </div>
         <button class="menu-button" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
     </div>
@@ -73,8 +83,9 @@
     <section class="hero">
       <div class="wrap hero-row">
         <div class="hero-copy">
-          <h1>Good things are closer than you think.</h1>
-          <p>Find the local favourites, hidden gems and trusted businesses that make your neighbourhood feel like home.</p>
+          <div class="hero-eyebrow"><span class="pulse-dot" aria-hidden="true"></span><span data-i18n="eyebrow">Sri Lanka’s neighbourhood discovery guide</span></div>
+          <h1 id="heroHeadline">Good things are <span>closer</span> than you think.</h1>
+          <p data-i18n="heroSub">Find the local favourites, hidden gems and trusted businesses that make your neighbourhood feel like home.</p>
           <div class="smart-search-wrap">
             <div class="search-panel">
               <div class="smart-search">
@@ -83,33 +94,53 @@
                 <button id="clearSearch" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
               </div>
               <div class="search-place">
-                <label><span>District</span><select id="districtSelect"><option>Kalutara</option><option>Colombo</option><option>Galle</option><option>Kandy</option></select></label>
-                <label><span>Town</span><select id="townSelect"><optgroup label="Kalutara"><option>Panadura</option><option>Kalutara</option></optgroup><optgroup label="Colombo"><option>Colombo</option><option>Moratuwa</option></optgroup><optgroup label="Galle"><option>Galle</option></optgroup><optgroup label="Kandy"><option>Kandy</option></optgroup></select></label>
-                <button class="btn btn-yellow" id="searchSubmit">Search</button>
+                <label><span data-i18n="districtLabel">District</span><select id="districtSelect"><option>Kalutara</option><option>Colombo</option><option>Galle</option><option>Kandy</option></select></label>
+                <label><span data-i18n="townLabel">Town</span><select id="townSelect"><optgroup label="Kalutara"><option>Panadura</option><option>Kalutara</option></optgroup><optgroup label="Colombo"><option>Colombo</option><option>Moratuwa</option></optgroup><optgroup label="Galle"><option>Galle</option></optgroup><optgroup label="Kandy"><option>Kandy</option></optgroup></select></label>
+                <button class="btn btn-yellow" id="searchSubmit" data-i18n="searchBtn">Search</button>
               </div>
             </div>
             <div class="search-suggestions" id="searchSuggestions" hidden></div>
           </div>
           <div class="quick-row">
-            <button class="use-location" id="useLocation"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg> Use my location</button>
+            <button class="use-location" id="useLocation"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg> <span data-i18n="useLocation">Use my location</span></button>
             <button data-quick="Haircut">Haircut</button><button data-quick="Rice curry">Rice curry</button><button data-quick="Facial">Facial</button>
           </div>
+          <div class="hero-trust" id="heroTrustStats" aria-label="Platform highlights">
+            <div><b>250+</b><span data-i18n="trustSpots">Local spots</span></div>
+            <span class="trust-sep" aria-hidden="true"></span>
+            <div><b>4.8 ★</b><span data-i18n="trustRating">Avg. rating</span></div>
+            <span class="trust-sep" aria-hidden="true"></span>
+            <div><b>6 Towns</b><span data-i18n="trustTowns">Island-wide</span></div>
+          </div>
         </div>
-        <div class="hero-art"><img src="/kohomada-brand.png" width="797" height="797" alt="Three friends spotting local places with binoculars and a phone, above the Kohomada.lk name in Sinhala"/></div>
+        <div class="hero-art">
+          <div class="hero-art-frame">
+            <img src="/kohomada-brand.png" width="797" height="797" alt="Three friends spotting local places with binoculars and a phone, above the Kohomada.lk name in Sinhala"/>
+          </div>
+        </div>
       </div>
     </section>
 
     <section class="wrap category-section" id="categories">
-      <div class="section-heading"><h2>What are you in the mood for?</h2><p>Start with a category. Your next favourite is waiting.</p></div>
+      <div class="section-heading"><h2 data-i18n="catTitle">What are you in the mood for?</h2><p data-i18n="catSub">Start with a category. Your next favourite is waiting.</p></div>
       <div class="category-grid" id="categoryGrid"></div>
     </section>
 
     <section class="wrap business-section" id="businesses">
       <div class="section-heading business-heading">
-        <div><h2>Places worth knowing in <span id="directoryTown">Panadura</span></h2><p>Good people, great service, right around the corner. All listings are fictional demo content.</p></div>
+        <div><h2><span data-i18n="dirTitlePrefix">Places worth knowing in</span> <span id="directoryTown">Panadura</span></h2><p data-i18n="dirSub">Good people, great service, right around the corner. All listings are fictional demo content.</p></div>
         <div class="business-tools">
-          <div class="segmented" role="group" aria-label="Sort"><button class="selected" data-sort="top">Top rated</button><button data-sort="near">Nearby</button></div>
-          <div class="segmented view-switch" role="group" aria-label="Directory layout"><button class="selected" data-view="list"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>List</button><button data-view="split"><svg class="i" aria-hidden="true"><use href="#i-split"/></svg>Split</button><button data-view="map"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Map</button></div>
+          <div class="segmented" role="group" aria-label="Sort"><button class="selected" data-sort="top" data-i18n="sortTop">Top rated</button><button data-sort="near" data-i18n="sortNear">Nearby</button><button data-sort="popular" data-i18n="sortPopular">Most reviewed</button></div>
+          <div class="segmented view-switch" role="group" aria-label="Directory layout"><button class="selected" data-view="list"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span data-i18n="viewList">List</span></button><button data-view="split"><svg class="i" aria-hidden="true"><use href="#i-split"/></svg><span data-i18n="viewSplit">Split</span></button><button data-view="map"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span data-i18n="viewMap">Map</span></button></div>
+        </div>
+      </div>
+      <div class="quick-filter-bar" role="group" aria-label="Quick filters">
+        <button class="qf-pill" data-qf="verified" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg> <span data-i18n="qfVerified">Verified only</span></button>
+        <button class="qf-pill" data-qf="topRated" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg> <span data-i18n="qfTopRated">4.8+ Rated</span></button>
+        <button class="qf-pill" data-qf="offers" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg> <span data-i18n="qfOffers">Deals &amp; offers</span></button>
+        <div class="quick-user-pills">
+          <button class="bookings-pill" id="bookingsBtn" aria-label="View your bookings"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Bookings</span> <b id="bookingsCount">0</b></button>
+          <button class="saved-pill" id="savedBtn" aria-label="View saved favourites"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg><span>Saved</span> <b id="savedCount">0</b></button>
         </div>
       </div>
       <div class="filter-row"><span id="resultCount" role="status"></span><span id="activeFilters"></span></div>
@@ -120,9 +151,20 @@
       <div class="directory-footer"><button class="btn btn-purple" id="moreBtn">Show all places</button></div>
     </section>
 
+    <section class="wrap community-section" id="feedback">
+      <div class="section-heading business-heading">
+        <div><h2 data-i18n="commTitle">What locals are saying</h2><p data-i18n="commSub">Real community reviews and feedback from neighbours across Sri Lanka.</p></div>
+        <div class="business-tools">
+          <button class="btn btn-white" id="openSiteFeedback"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg> <span data-i18n="siteFeedbackBtn">Share site feedback</span></button>
+          <button class="btn btn-purple" id="quickRateBiz"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg> <span data-i18n="rateBizBtn">Rate a business</span></button>
+        </div>
+      </div>
+      <div class="community-grid" id="communityGrid"></div>
+    </section>
+
     <section class="owner-banner" id="owner">
       <div class="wrap owner-row">
-        <div><h2>Your business has a place here.</h2><p>Get discovered by the people around you. A little more visibility can go a long way.</p><button class="btn btn-purple" id="registerBtn">List your business</button></div>
+        <div><h2 data-i18n="ownerTitle">Your business has a place here.</h2><p data-i18n="ownerSub">Get discovered by the people around you. A little more visibility can go a long way.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn btn-purple" id="registerBtn" data-i18n="listBizBtn">List your business</button><button class="btn btn-white" data-open-dashboard data-i18n="navDashboard">Business dashboard</button></div></div>
         <svg class="shopfront" viewBox="0 0 520 324" role="img" aria-label="A small neighbourhood shop with a striped awning">
         <defs><path id="awn" d="M0 0h46v44a23 23 0 0 1-46 0z"/></defs>
         <rect x="12" y="300" width="496" height="14" rx="7" fill="#1fae74"/>
@@ -141,60 +183,80 @@
     </section>
   </main>
 
+  <main id="profileView" class="profile-view" hidden>
+    <div class="wrap" id="profileContainer"></div>
+  </main>
+
   <main id="dashboardView" class="dashboard-view" hidden>
     <div class="wrap">
       <div class="dashboard-top">
-        <div><h1><span id="dashGreeting">Good morning</span>, Urban Barber</h1><p><span id="dashDate"></span>. Here’s how your Panadura business is doing.</p></div>
-        <button class="btn btn-white" id="customerViewBtn"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg> Customer view</button>
+        <div><h1><span id="dashGreeting">Good morning</span>, <span id="dashBizHeading">Urban Barber Studio</span></h1><p><span id="dashDate"></span>. <span data-i18n="dashSub">Here’s how your Panadura business is doing.</span></p></div>
+        <button class="btn btn-white" id="customerViewBtn"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg> <span data-i18n="customerView">Customer view</span></button>
       </div>
       <div class="dashboard-layout">
         <aside class="dash-sidebar">
-          <div class="dash-business"><div class="dash-business-logo">UB</div><div><b>Urban Barber Studio</b><small>Panadura, Kalutara</small></div></div>
+          <div class="dash-business">
+            <div class="dash-business-logo" id="dashBizLogo">UB</div>
+            <div style="flex:1;min-width:0">
+              <select id="dashBizSelect" class="dash-biz-select" aria-label="Switch business"></select>
+              <small id="dashBizLoc">Panadura, Kalutara</small>
+            </div>
+          </div>
           <nav class="dash-nav" aria-label="Dashboard">
-            <a class="dash-active" href="#dash-overview"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg> Overview</a>
-            <a href="#dash-performance"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg> Ranking</a>
-            <a href="#dash-reviews"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg> Reviews <small>3</small></a>
-            <a href="#dash-assistant"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg> Next moves</a>
-            <a href="#dash-promos"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg> Promotions</a>
-            <a href="#dash-profile"><svg class="i" aria-hidden="true"><use href="#i-store"/></svg> My business</a>
+            <a class="dash-active" href="#dash-overview"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg> <span data-i18n="dashOverview">Overview</span></a>
+            <a href="#dash-performance"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg> <span data-i18n="dashRanking">Ranking</span></a>
+            <a href="#dash-reviews"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg> <span data-i18n="dashReviews">Reviews</span> <small id="dashRevBadge">0</small></a>
+            <a href="#dash-bookings"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg> <span>Bookings</span> <small id="dashBookNavBadge">0</small></a>
+            <a href="#dash-leads"><svg class="i" aria-hidden="true"><use href="#i-quote"/></svg> <span>Enquiries</span></a>
+            <a href="#dash-assistant"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg> <span data-i18n="dashNextMoves">Next moves</span></a>
+            <a href="#dash-promos"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg> <span data-i18n="dashPromos">Promotions</span></a>
+            <a href="#dash-profile"><svg class="i" aria-hidden="true"><use href="#i-store"/></svg> <span data-i18n="dashMyBiz">My business</span></a>
           </nav>
-          <div class="dash-plan"><b>Your profile is 82% complete</b><div class="bar"><i style="width:82%"></i></div><p>A few more details can help locals choose you.</p><button id="completeProfile">Complete your profile</button></div>
+          <div class="dash-plan"><b id="dashCompTitle">Your profile is 82% complete</b><div class="bar"><i id="dashCompBar" style="width:82%"></i></div><p data-i18n="dashProfileHint">A few more details can help locals choose you.</p><button id="completeProfile" data-i18n="dashCompleteBtn">Complete your profile</button></div>
         </aside>
         <div class="dash-content" id="dash-overview">
           <div class="metric-grid">
-            <article class="metric-card metric-lead"><h2>Local rank</h2><div class="metric-main">#6</div><p><span class="metric-change">Up 4 spots</span> among Panadura barber shops</p></article>
-            <article class="metric-card"><h2>Kohomada score</h2><div class="metric-main">76<small> / 100</small></div><div class="bar"><i style="width:76%"></i></div></article>
-            <article class="metric-card"><h2>Profile views</h2><div class="metric-main">2,450</div><p><span class="metric-change">Up 18%</span> on last month</p></article>
-            <article class="metric-card"><h2>Customer enquiries</h2><div class="metric-main">186</div><p><span class="metric-change">Up 12%</span> calls and directions</p></article>
+            <article class="metric-card metric-lead"><h2 data-i18n="dashRankTitle">Local rank</h2><div class="metric-main" id="dashRankVal">#6</div><p id="dashRankSub"><span class="metric-change">Up 4 spots</span> among Panadura barber shops</p></article>
+            <article class="metric-card"><h2 data-i18n="dashScoreTitle">Kohomada score</h2><div class="metric-main"><span id="dashScoreVal">92</span><small> / 100</small></div><div class="bar"><i id="dashScoreBar" style="width:92%"></i></div></article>
+            <article class="metric-card"><h2 data-i18n="dashViewsTitle">Profile views</h2><div class="metric-main" id="dashViewsVal">2,450</div><p><span class="metric-change">Up 18%</span> on last month</p></article>
+            <article class="metric-card"><h2 data-i18n="dashEnquiriesTitle">Customer enquiries</h2><div class="metric-main" id="dashEnqVal">186</div><p><span class="metric-change">Live</span> calls, quotes &amp; bookings</p></article>
           </div>
           <div class="dash-panels">
             <article class="dash-panel" id="dash-performance">
-              <h3>You climbed from #10 to #6 since October</h3><p>Rank among barber shops in Panadura, last 6 months. Higher on the chart is better.</p>
+              <h3>You climbed from #10 to <span id="dashChartRank">#6</span> since October</h3><p>Rank in your local category, last 6 months. Higher on the chart is better.</p>
               <div class="chart-area" id="rankChart"></div>
-              <p class="chart-insight">Consistent reviews and updated photos helped.</p>
+              <p class="chart-insight">Consistent reviews and updated offers help boost local visibility.</p>
             </article>
             <article class="dash-panel" id="dash-reviews">
               <h3>Customer reviews</h3>
-              <div class="review-score"><strong>4.5</strong><div><span class="stars" style="--fill:90%" role="img" aria-label="4.5 out of 5 stars"></span><small>Based on 128 reviews</small></div></div>
-              <div class="review-bars"><div><span>5 star</span><div class="bar"><i style="width:78%"></i></div><span>78%</span></div><div><span>4 star</span><div class="bar"><i style="width:16%"></i></div><span>16%</span></div><div><span>3 star</span><div class="bar"><i style="width:4%"></i></div><span>4%</span></div><div><span>1–2 star</span><div class="bar"><i style="width:2%"></i></div><span>2%</span></div></div>
-              <button class="btn btn-soft" id="reviewsAction">View customer reviews</button>
+              <div class="review-score"><strong id="dashRevScore">4.9</strong><div><span class="stars" id="dashRevStars" style="--fill:98%" role="img" aria-label="4.9 out of 5 stars"></span><small id="dashRevCount">Based on 128 reviews</small></div></div>
+              <div class="review-bars" id="dashRevBars"><div><span>5 star</span><div class="bar"><i style="width:78%"></i></div><span>78%</span></div><div><span>4 star</span><div class="bar"><i style="width:16%"></i></div><span>16%</span></div><div><span>3 star</span><div class="bar"><i style="width:4%"></i></div><span>4%</span></div><div><span>1–2 star</span><div class="bar"><i style="width:2%"></i></div><span>2%</span></div></div>
+              <button class="btn btn-soft" id="reviewsAction">Manage &amp; reply to reviews</button>
             </article>
           </div>
           <div class="dash-panels">
             <article class="dash-panel" id="dash-assistant">
-              <div class="assistant-title"><div><h3>Your next best moves</h3><p>Demo AI suggestions. Small steps that can make a real difference.</p></div><button class="icon-btn" id="refreshTips" aria-label="Refresh recommendations"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+              <div class="assistant-title"><div><h3>Your next best moves</h3><p>Small steps that can make a real difference.</p></div><button class="icon-btn" id="refreshTips" aria-label="Refresh recommendations"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
               <div class="task-list" id="taskList"></div>
               <div class="weekly-progress"><span>This week</span><b id="taskCount">0 of 3 done</b><div class="bar"><i id="taskProgress"></i></div></div>
             </article>
-            <article class="dash-panel tip-panel"><h3>People nearby are looking for a fresh cut before the weekend.</h3><p>Share a simple weekend offer and add a couple of recent shop photos to your profile.</p><button class="btn btn-purple" id="tipAction">See this week’s ideas</button></article>
+            <article class="dash-panel tip-panel"><h3 id="dashPromoTitle">Active promotion</h3><p id="dashPromoBody">Share a simple weekend offer to attract more nearby customers.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn btn-purple" id="tipAction">Manage promotion</button><button class="btn btn-white" id="openPublicProfile">View public page</button></div></article>
           </div>
+          <article class="dash-panel leads-panel" id="dash-bookings">
+            <div class="assistant-title"><div><h3 data-i18n="dashBookingsTitle">Upcoming bookings &amp; appointments</h3><p data-i18n="dashBookingsSub">Live appointments booked by customers on Kohomada.lk.</p></div><span class="leads-badge" id="dashBookingsCount">0 bookings</span></div>
+            <div class="leads-list" id="dashBookingsList"></div>
+          </article>
+          <article class="dash-panel leads-panel" id="dash-leads">
+            <div class="assistant-title"><div><h3 data-i18n="dashLeadsTitle">Customer enquiries &amp; quotes</h3><p data-i18n="dashLeadsSub">Leads sent from “Get Best Deal” buttons across Kohomada.lk.</p></div><span class="leads-badge" id="leadsCount">0 leads</span></div>
+            <div class="leads-list" id="leadsList"></div>
+          </article>
           <p class="dash-footnote">Your dashboard shows illustrative demo information. Completing tasks won’t automatically change organic rankings.</p>
         </div>
       </div>
     </div>
   </main>
 
-  <footer><div class="wrap footer-row"><a class="brand" href="#home"><span class="brand-mark"></span><span class="brand-word">kohomada<b>.lk</b></span></a><span>Made with a little local love in Sri Lanka</span><span>© <span id="year">2026</span> Kohomada.lk · Demo experience</span></div></footer>
+  <footer><div class="wrap footer-row"><a class="brand" href="#home"><span class="brand-mark"></span><span class="brand-word">kohomada<b>.lk</b></span></a><span data-i18n="footerLove">Made with a little local love in Sri Lanka</span><button class="footer-dash-link" data-open-dashboard data-i18n="navDashboard">Business dashboard</button><span>© <span id="year">2026</span> Kohomada.lk · Demo experience</span></div></footer>
 
   <div class="toast" id="toast" role="status"></div>
   <div class="modal-backdrop" id="modal"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button><div id="modalMedia"></div><div class="modal-body"><h2 id="modalTitle"></h2><p id="modalText"></p><div id="modalExtra"></div><button class="btn btn-purple" id="modalOk">Sounds good</button></div></div></div>
