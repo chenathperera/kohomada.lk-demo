@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#5b0394" />
+  <meta name="description" content="Discover trusted local businesses around Sri Lanka with Kohomada.lk." />
+  <title>Kohomada.lk — Good things are closer</title>
+  <link rel="icon" type="image/png" href="/kohomada-brand.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/dashboard.css" />
+  <link rel="stylesheet" href="/src/map.css" />
+  <script type="importmap">{"imports":{"react":"https://esm.sh/react@19.1.1","react-dom":"https://esm.sh/react-dom@19.1.1?external=react","react-dom/client":"https://esm.sh/react-dom@19.1.1/client?external=react","leaflet":"https://esm.sh/leaflet@1.9.4","react-leaflet":"https://esm.sh/react-leaflet@5.0.0?external=react,react-dom,leaflet"}}</script>
+</head>
+<body>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m20 20-4.200-4.200"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><path d="M20 4 3.500 11l7 2.500L13 20.500z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500"/><path d="M12 2.500V6m0 12v3.500M2.500 12H6m12 0h3.500"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3.500 6.500 5.500-2 6 2 5.500-2v13l-5.500 2-6-2-5.500 2zM9 4.500v13m6-11v13"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m4 16 5-5 4 3.500L20 7m-5 0h5v5"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.500h6M10 20.500h4M8.500 14.500a6 6 0 1 1 7 0c-.6.500-.9 1.500-.9 3H9.400c0-1.500-.3-2.500-.9-3z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.500 3.500V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4.500h7.500l8 8-7 7-8-8zM8 8.500h.01"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M5 10.500V20h14v-9.500M3.500 8 5.500 4h13l2 4a2.800 2.800 0 0 1-5.600 0 2.900 2.900 0 0 1-5.800 0A2.800 2.800 0 0 1 3.500 8zM10 20v-5h4v5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9m0-5v5h-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-linejoin="round" d="m12 4 2.500 5.200 5.700.8-4.100 4 1 5.700L12 17l-5.100 2.700 1-5.700-4.100-4 5.700-.8z"/></symbol>
+    <symbol id="c-barber" viewBox="0 0 48 48"><rect x="15" y="11" width="18" height="26" fill="#fff"/><path d="M15 19l18-8v5l-18 8zM15 35l18-8v5l-11 5h-7z" fill="#f4604e"/><path d="M15 27l18-8v5l-18 8z" fill="#0fb4c8"/><rect x="11.500" y="5" width="25" height="7.500" rx="3.750" fill="#4b0480"/><rect x="11.500" y="35.500" width="25" height="7.500" rx="3.750" fill="#4b0480"/></symbol>
+    <symbol id="c-food" viewBox="0 0 48 48"><path d="M9 25a15 13 0 0 1 30 0z" fill="#fff"/><path d="M24 12a15 13 0 0 1 15 13H26c-5-3-6-9-2-13z" fill="#ffd91a"/><circle cx="17" cy="20" r="3" fill="#f4604e"/><path d="M27 21c2-4 6-5 9-4-1 4-4 6-9 4z" fill="#17a86b"/><path d="M4 24h40c0 9-6 16-13 17v2H17v-2C10 40 4 33 4 24z" fill="#4b0480"/></symbol>
+    <symbol id="c-clothes" viewBox="0 0 48 48"><path d="M17 7 4 14l5 11 5-2v18h20V23l5 2 5-11-13-7a7 6 0 0 1-14 0z" fill="#4b0480"/><path d="M14 27h20v5H14z" fill="#ffd91a"/><path d="M14 34h20v3H14z" fill="#fff"/></symbol>
+    <symbol id="c-beauty" viewBox="0 0 48 48"><path d="M18 21V12l12-7v16z" fill="#f4604e"/><rect x="16" y="19" width="16" height="9" fill="#fff"/><rect x="13" y="26" width="22" height="17" rx="3" fill="#4b0480"/><rect x="17" y="30" width="3.500" height="9" rx="1.750" fill="#fff" opacity=".5"/></symbol>
+    <symbol id="c-grocery" viewBox="0 0 48 48"><path d="M30 20c-1-7 3-13 9-14 2 6-1 12-6 14z" fill="#17a86b"/><circle cx="17" cy="16" r="8" fill="#f4604e"/><path d="M17 9c1-3 3-4 5-4 0 3-2 5-5 4z" fill="#17a86b"/><circle cx="29" cy="18" r="6.500" fill="#ffd91a"/><path d="M4 20h40l-4 20a4 4 0 0 1-4 3H12a4 4 0 0 1-4-3z" fill="#4b0480"/><path d="M16 26l1 11m7-11v11m8-11-1 11" stroke="#fff" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="c-tuk" viewBox="0 0 48 48"><path d="M5 34V18C5 11 9 8 15 8h15c3 0 4 1 5 3l4 10c4 1 6 4 6 8v5z" fill="#f4604e"/><path d="M11 21v-3c0-3 2-5 5-5h4v11h-9zM24 13h6l4 11H24z" fill="#fff"/><path d="M5 27h40v4H5z" fill="#ffd91a"/><circle cx="14" cy="36" r="6.500" fill="#4b0480"/><circle cx="37" cy="36" r="6.500" fill="#4b0480"/><circle cx="14" cy="36" r="2.300" fill="#fff"/><circle cx="37" cy="36" r="2.300" fill="#fff"/></symbol>
+    <symbol id="c-pharmacy" viewBox="0 0 48 48"><rect x="10" y="13" width="28" height="30" rx="6" fill="#fff"/><rect x="13" y="4" width="22" height="11" rx="3" fill="#4b0480"/><path d="M21 20h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#f4604e"/></symbol>
+    <symbol id="c-fitness" viewBox="0 0 48 48"><rect x="12" y="21" width="24" height="6" fill="#fff"/><rect x="2" y="18" width="6" height="12" rx="3" fill="#0fb4c8"/><rect x="40" y="18" width="6" height="12" rx="3" fill="#0fb4c8"/><rect x="7" y="10" width="9" height="28" rx="4" fill="#4b0480"/><rect x="32" y="10" width="9" height="28" rx="4" fill="#4b0480"/></symbol>
+    <symbol id="c-hotel" viewBox="0 0 48 48"><path d="M4 12a4 4 0 0 1 8 0v26a4 4 0 0 1-8 0z" fill="#4b0480"/><rect x="38" y="24" width="7" height="18" rx="3.500" fill="#4b0480"/><rect x="8" y="30" width="34" height="7" fill="#4b0480"/><rect x="13" y="19" width="12" height="9" rx="4" fill="#fff"/><path d="M12 30v-3h12v-6h12a6 6 0 0 1 6 6v3z" fill="#0fb4c8"/></symbol>
+    <symbol id="c-hardware" viewBox="0 0 48 48"><path d="M20 20h8l1.500 21a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3z" fill="#f4604e"/><path d="M9 8h22c6 0 10 3 11 9-4-2-7-2-10-1l-3 5H18l-2-4H9a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3z" fill="#4b0480"/><rect x="6" y="8" width="7" height="9" rx="3" fill="#ffd91a"/></symbol>
+    <symbol id="c-phone" viewBox="0 0 48 48"><rect x="12" y="3" width="24" height="42" rx="6" fill="#4b0480"/><rect x="15.500" y="9" width="17" height="27" rx="2" fill="#0fb4c8"/><path d="m21 16 8 6.500-8 6.500z" fill="#fff"/><circle cx="24" cy="40.500" r="2" fill="#fff"/></symbol>
+    <symbol id="c-more" viewBox="0 0 48 48"><circle cx="14" cy="14" r="8.500" fill="#f4604e"/><rect x="26" y="6" width="17" height="17" rx="5" fill="#4b0480"/><rect x="5.500" y="26" width="17" height="17" rx="5" fill="#0fb4c8"/><path d="m34.500 24.500 9.500 17a1.500 1.500 0 0 1-1.300 2H26.300a1.500 1.500 0 0 1-1.300-2z" fill="#fff"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#home" aria-label="Kohomada.lk home"><span class="brand-mark"></span><span class="brand-word">kohomada<b>.lk</b></span></a>
+      <nav class="main-nav" id="mainNav" aria-label="Main">
+        <a href="#categories">Categories</a>
+        <a href="#businesses">Top places</a>
+        <a href="#owner">For business</a>
+        <button class="nav-dashboard" data-open-dashboard>Business dashboard</button>
+      </nav>
+      <div class="header-actions">
+        <button class="location-pill" id="locationBtn" aria-label="Change your town"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><b id="headerTown">Panadura</b></button>
+        <button class="owner-button" id="ownerBtn" data-open-dashboard>Business dashboard</button>
+        <button class="menu-button" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <div class="wrap hero-row">
+        <div class="hero-copy">
+          <h1>Good things are closer than you think.</h1>
+          <p>Find the local favourites, hidden gems and trusted businesses that make your neighbourhood feel like home.</p>
+          <div class="smart-search-wrap">
+            <div class="search-panel">
+              <div class="smart-search">
+                <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+                <input id="smartSearch" type="search" placeholder="Try barber, rice curry, gym" autocomplete="off" aria-label="Search local businesses, services or places">
+                <button id="clearSearch" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+              </div>
+              <div class="search-place">
+                <label><span>District</span><select id="districtSelect"><option>Kalutara</option><option>Colombo</option><option>Galle</option><option>Kandy</option></select></label>
+                <label><span>Town</span><select id="townSelect"><optgroup label="Kalutara"><option>Panadura</option><option>Kalutara</option></optgroup><optgroup label="Colombo"><option>Colombo</option><option>Moratuwa</option></optgroup><optgroup label="Galle"><option>Galle</option></optgroup><optgroup label="Kandy"><option>Kandy</option></optgroup></select></label>
+                <button class="btn btn-yellow" id="searchSubmit">Search</button>
+              </div>
+            </div>
+            <div class="search-suggestions" id="searchSuggestions" hidden></div>
+          </div>
+          <div class="quick-row">
+            <button class="use-location" id="useLocation"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg> Use my location</button>
+            <button data-quick="Haircut">Haircut</button><button data-quick="Rice curry">Rice curry</button><button data-quick="Facial">Facial</button>
+          </div>
+        </div>
+        <div class="hero-art"><img src="/kohomada-brand.png" width="797" height="797" alt="Three friends spotting local places with binoculars and a phone, above the Kohomada.lk name in Sinhala"/></div>
+      </div>
+    </section>
+
+    <section class="wrap category-section" id="categories">
+      <div class="section-heading"><h2>What are you in the mood for?</h2><p>Start with a category. Your next favourite is waiting.</p></div>
+      <div class="category-grid" id="categoryGrid"></div>
+    </section>
+
+    <section class="wrap business-section" id="businesses">
+      <div class="section-heading business-heading">
+        <div><h2>Places worth knowing in <span id="directoryTown">Panadura</span></h2><p>Good people, great service, right around the corner. All listings are fictional demo content.</p></div>
+        <div class="business-tools">
+          <div class="segmented" role="group" aria-label="Sort"><button class="selected" data-sort="top">Top rated</button><button data-sort="near">Nearby</button></div>
+          <div class="segmented view-switch" role="group" aria-label="Directory layout"><button class="selected" data-view="list"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>List</button><button data-view="split"><svg class="i" aria-hidden="true"><use href="#i-split"/></svg>Split</button><button data-view="map"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Map</button></div>
+        </div>
+      </div>
+      <div class="filter-row"><span id="resultCount" role="status"></span><span id="activeFilters"></span></div>
+      <div class="directory-layout" id="directoryLayout">
+        <div class="business-grid" id="businessGrid"></div>
+        <div class="map-shell" id="mapShell" hidden><div id="directoryMap" aria-label="Interactive map of local businesses"></div></div>
+      </div>
+      <div class="directory-footer"><button class="btn btn-purple" id="moreBtn">Show all places</button></div>
+    </section>
+
+    <section class="owner-banner" id="owner">
+      <div class="wrap owner-row">
+        <div><h2>Your business has a place here.</h2><p>Get discovered by the people around you. A little more visibility can go a long way.</p><button class="btn btn-purple" id="registerBtn">List your business</button></div>
+        <svg class="shopfront" viewBox="0 0 520 324" role="img" aria-label="A small neighbourhood shop with a striped awning">
+        <defs><path id="awn" d="M0 0h46v44a23 23 0 0 1-46 0z"/></defs>
+        <rect x="12" y="300" width="496" height="14" rx="7" fill="#1fae74"/>
+        <path d="M70 100h380v200H70z" fill="#ffd91a"/><path d="M418 100h32v200h-32z" fill="#eab600"/>
+        <path d="M130 70h16v30h-16zM374 70h16v30h-16z" fill="#2e0150"/>
+        <rect x="92" y="14" width="336" height="66" rx="22" fill="#5b0394"/><path d="M114 20h292" stroke="#8b3cc4" stroke-width="4" stroke-linecap="round"/>
+        <text x="260" y="60" text-anchor="middle" font-family="'Noto Sans Sinhala',sans-serif" font-weight="800" font-size="35" fill="#fff6dc">අපේ කඩේ</text>
+        <path d="M100 150h206v90H100z" fill="#2e0150"/><path d="M106 198h118M106 228h194" stroke="#8b3cc4" stroke-width="4"/><rect x="112" y="176" width="18" height="20" rx="4" fill="#f4604e"/><rect x="135" y="180" width="14" height="16" rx="4" fill="#ffd91a"/><rect x="154" y="174" width="18" height="22" rx="4" fill="#52eda8"/><rect x="177" y="180" width="16" height="16" rx="4" fill="#fff"/><rect x="198" y="176" width="18" height="20" rx="4" fill="#0fb4c8"/><rect x="112" y="208" width="24" height="18" rx="4" fill="#ffd91a"/><rect x="141" y="212" width="18" height="14" rx="4" fill="#fff"/><rect x="164" y="206" width="16" height="20" rx="4" fill="#f4604e"/><rect x="185" y="210" width="22" height="16" rx="4" fill="#52eda8"/>
+        <path d="M262 150v26" stroke="#fff6dc" stroke-width="3"/><path d="M262 174c-16 4-22 20-16 36 5-2 8-8 9-15 0 8 2 15 7 19 5-4 7-11 7-19 1 7 4 13 9 15 6-16 0-32-16-36z" fill="#ffd91a"/><path d="M262 178v32M253 182c-4 6-5 12-5 20M271 182c4 6 5 12 5 20" stroke="#d99a00" stroke-width="2" fill="none"/>
+        <path d="M94 240h218v60H94z" fill="#f4604e"/><path d="M280 240h32v60h-32z" fill="#d4432f"/><rect x="86" y="232" width="234" height="14" rx="5" fill="#fff"/>
+        <path d="M338 172h70v128h-70z" fill="#0fb4c8"/><path d="M348 182h50v54h-50z" fill="#c9f7f4"/><path d="M348 222l36-40h14l-50 54z" fill="#fff"/><circle cx="398" cy="252" r="4" fill="#ffd91a"/>
+        <path d="M70 150h380v14H70z" fill="#2e0150" opacity=".18"/><use href="#awn" x="53" y="92" fill="#5b0394"/><use href="#awn" x="99" y="92" fill="#fff"/><use href="#awn" x="145" y="92" fill="#5b0394"/><use href="#awn" x="191" y="92" fill="#fff"/><use href="#awn" x="237" y="92" fill="#5b0394"/><use href="#awn" x="283" y="92" fill="#fff"/><use href="#awn" x="329" y="92" fill="#5b0394"/><use href="#awn" x="375" y="92" fill="#fff"/><use href="#awn" x="421" y="92" fill="#5b0394"/><path d="M53 92h414v10H53z" fill="#2e0150" opacity=".14"/>
+        <path d="M468 268c-22-8-28-28-22-46 14 8 20 20 22 34 0-20 6-36 20-44 8 20 0 44-20 56z" fill="#0b7a4b"/><path d="M450 264h38l-5 36h-28z" fill="#f4604e"/><path d="M474 264h14l-5 36h-12z" fill="#d4432f"/>
+      </svg>
+      </div>
+    </section>
+  </main>
+
+  <main id="dashboardView" class="dashboard-view" hidden>
+    <div class="wrap">
+      <div class="dashboard-top">
+        <div><h1><span id="dashGreeting">Good morning</span>, Urban Barber</h1><p><span id="dashDate"></span>. Here’s how your Panadura business is doing.</p></div>
+        <button class="btn btn-white" id="customerViewBtn"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg> Customer view</button>
+      </div>
+      <div class="dashboard-layout">
+        <aside class="dash-sidebar">
+          <div class="dash-business"><div class="dash-business-logo">UB</div><div><b>Urban Barber Studio</b><small>Panadura, Kalutara</small></div></div>
+          <nav class="dash-nav" aria-label="Dashboard">
+            <a class="dash-active" href="#dash-overview"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg> Overview</a>
+            <a href="#dash-performance"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg> Ranking</a>
+            <a href="#dash-reviews"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg> Reviews <small>3</small></a>
+            <a href="#dash-assistant"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg> Next moves</a>
+            <a href="#dash-promos"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg> Promotions</a>
+            <a href="#dash-profile"><svg class="i" aria-hidden="true"><use href="#i-store"/></svg> My business</a>
+          </nav>
+          <div class="dash-plan"><b>Your profile is 82% complete</b><div class="bar"><i style="width:82%"></i></div><p>A few more details can help locals choose you.</p><button id="completeProfile">Complete your profile</button></div>
+        </aside>
+        <div class="dash-content" id="dash-overview">
+          <div class="metric-grid">
+            <article class="metric-card metric-lead"><h2>Local rank</h2><div class="metric-main">#6</div><p><span class="metric-change">Up 4 spots</span> among Panadura barber shops</p></article>
+            <article class="metric-card"><h2>Kohomada score</h2><div class="metric-main">76<small> / 100</small></div><div class="bar"><i style="width:76%"></i></div></article>
+            <article class="metric-card"><h2>Profile views</h2><div class="metric-main">2,450</div><p><span class="metric-change">Up 18%</span> on last month</p></article>
+            <article class="metric-card"><h2>Customer enquiries</h2><div class="metric-main">186</div><p><span class="metric-change">Up 12%</span> calls and directions</p></article>
+          </div>
+          <div class="dash-panels">
+            <article class="dash-panel" id="dash-performance">
+              <h3>You climbed from #10 to #6 since October</h3><p>Rank among barber shops in Panadura, last 6 months. Higher on the chart is better.</p>
+              <div class="chart-area" id="rankChart"></div>
+              <p class="chart-insight">Consistent reviews and updated photos helped.</p>
+            </article>
+            <article class="dash-panel" id="dash-reviews">
+              <h3>Customer reviews</h3>
+              <div class="review-score"><strong>4.5</strong><div><span class="stars" style="--fill:90%" role="img" aria-label="4.5 out of 5 stars"></span><small>Based on 128 reviews</small></div></div>
+              <div class="review-bars"><div><span>5 star</span><div class="bar"><i style="width:78%"></i></div><span>78%</span></div><div><span>4 star</span><div class="bar"><i style="width:16%"></i></div><span>16%</span></div><div><span>3 star</span><div class="bar"><i style="width:4%"></i></div><span>4%</span></div><div><span>1–2 star</span><div class="bar"><i style="width:2%"></i></div><span>2%</span></div></div>
+              <button class="btn btn-soft" id="reviewsAction">View customer reviews</button>
+            </article>
+          </div>
+          <div class="dash-panels">
+            <article class="dash-panel" id="dash-assistant">
+              <div class="assistant-title"><div><h3>Your next best moves</h3><p>Demo AI suggestions. Small steps that can make a real difference.</p></div><button class="icon-btn" id="refreshTips" aria-label="Refresh recommendations"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+              <div class="task-list" id="taskList"></div>
+              <div class="weekly-progress"><span>This week</span><b id="taskCount">0 of 3 done</b><div class="bar"><i id="taskProgress"></i></div></div>
+            </article>
+            <article class="dash-panel tip-panel"><h3>People nearby are looking for a fresh cut before the weekend.</h3><p>Share a simple weekend offer and add a couple of recent shop photos to your profile.</p><button class="btn btn-purple" id="tipAction">See this week’s ideas</button></article>
+          </div>
+          <p class="dash-footnote">Your dashboard shows illustrative demo information. Completing tasks won’t automatically change organic rankings.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer><div class="wrap footer-row"><a class="brand" href="#home"><span class="brand-mark"></span><span class="brand-word">kohomada<b>.lk</b></span></a><span>Made with a little local love in Sri Lanka</span><span>© <span id="year">2026</span> Kohomada.lk · Demo experience</span></div></footer>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="modal-backdrop" id="modal"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button><div id="modalMedia"></div><div class="modal-body"><h2 id="modalTitle"></h2><p id="modalText"></p><div id="modalExtra"></div><button class="btn btn-purple" id="modalOk">Sounds good</button></div></div></div>
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>
