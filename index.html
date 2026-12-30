@@ -19,6 +19,13 @@
 <body>
   <svg width="0" height="0" class="sprite" aria-hidden="true">
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M3 11v2a2 2 0 0 0 2 2h2l9 5V4l-9 5H5a2 2 0 0 0-2 2zM7 15l2 6h3l-2-5M19 9a5 5 0 0 1 0 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-map-pin" viewBox="0 0 24 24"><path d="m3 9 5-2 8 3 5-2v12l-5 2-8-3-5 2zM8 13v6m8-5v8M16 6c0 3-4 6-4 6S8 9 8 6a4 4 0 0 1 8 0z"/><circle cx="12" cy="6" r="1"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3m-3 4h3m-3 4h3m-3 6v-2h3v2"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></symbol>
+    <symbol id="i-star-outline" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m20 20-4.200-4.200"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
@@ -61,14 +68,16 @@
   <header class="site-header">
     <div class="wrap header-row">
       <a class="brand" href="#home" aria-label="Kohomada.lk home"><span class="brand-mark"></span><span class="brand-word">kohomada<b>.lk</b></span></a>
+      <span class="header-divider" aria-hidden="true"></span>
       <nav class="main-nav" id="mainNav" aria-label="Main">
-        <a href="#categories" data-i18n="navCategories">Categories</a>
-        <a href="#businesses" data-i18n="navTopPlaces">Top places</a>
-        <a href="#owner" data-i18n="navFreeListing">Free listing</a>
+        <a href="#home" class="active" aria-current="page" data-nav-home><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span data-i18n="navHome">Home</span></a>
+        <a href="#categories" data-nav-link><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span data-i18n="navCategories">Categories</span></a>
+        <a href="#businesses" data-nav-link><svg class="i" aria-hidden="true"><use href="#i-star-outline"/></svg><span data-i18n="navTopPlaces">Top places</span></a>
+        <a href="#owner" data-nav-link><svg class="i" aria-hidden="true"><use href="#i-megaphone"/></svg><span data-i18n="navFreeListing">Free listing</span></a>
         <button class="nav-dashboard" data-open-dashboard data-i18n="navDashboard">Business dashboard</button>
       </nav>
       <div class="header-actions">
-        <button class="location-pill" id="locationBtn" aria-label="Change your town"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><b id="headerTown">Panadura</b></button>
+        <button class="location-pill" id="locationBtn" aria-label="Select location"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><b id="headerTown" data-i18n="selectLocation">Select location</b><svg class="i location-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
         <button class="owner-button" id="ownerBtn" data-open-dashboard data-i18n="navDashboard">Business dashboard</button>
         <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" class="active" data-lang="en" aria-pressed="true">EN</button>
@@ -83,27 +92,26 @@
     <section class="hero">
       <div class="wrap hero-row">
         <div class="hero-copy">
-          <div class="hero-eyebrow"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span data-i18n="eyebrow">Sri Lanka’s neighbourhood discovery guide</span></div>
+          <div class="hero-eyebrow"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span><strong data-i18n="eyebrowLead">Sri Lanka’s</strong> <span data-i18n="eyebrowText">neighbourhood discovery guide</span></span></div>
           <h1 id="heroHeadline">Good things are <span>closer</span> than you think.</h1>
           <p data-i18n="heroSub">Find the local favourites, hidden gems and trusted businesses that make your neighbourhood feel like home.</p>
           <div class="smart-search-wrap">
             <div class="search-panel">
-              <div class="smart-search">
-                <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-                <input id="smartSearch" type="search" placeholder="Try barber, rice curry, gym" autocomplete="off" aria-label="Search local businesses, services or places">
-                <button id="clearSearch" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+              <div class="search-first-row">
+                <div class="smart-search">
+                  <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="smartSearch" type="search" placeholder="Search for businesses, places, or services..." autocomplete="off" aria-label="Search local businesses, services or places">
+                  <button id="clearSearch" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+                </div>
+                <button class="pick-map-button" id="pickOnMap" type="button"><svg class="i" aria-hidden="true"><use href="#i-map-pin"/></svg><span data-i18n="pickOnMap">Pick on map</span></button>
               </div>
               <div class="search-place">
-                <label><span data-i18n="districtLabel">District</span><select id="districtSelect"><option>Kalutara</option><option>Colombo</option><option>Galle</option><option>Kandy</option></select></label>
-                <label><span data-i18n="townLabel">Town</span><select id="townSelect"><optgroup label="Kalutara"><option>Panadura</option><option>Kalutara</option></optgroup><optgroup label="Colombo"><option>Colombo</option><option>Moratuwa</option></optgroup><optgroup label="Galle"><option>Galle</option></optgroup><optgroup label="Kandy"><option>Kandy</option></optgroup></select></label>
-                <button class="btn btn-yellow" id="searchSubmit" data-i18n="searchBtn">Search</button>
+                <label><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span data-i18n="districtLabel">District</span><select id="districtSelect"><option value="" data-i18n="selectDistrict">Select district</option></select></label>
+                <label><svg class="i" aria-hidden="true"><use href="#i-building"/></svg><span data-i18n="townLabel">Town</span><select id="townSelect" disabled><option value="" data-i18n="selectTown">Select town</option></select></label>
+                <button class="btn btn-purple" id="searchSubmit"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="searchBtn">Search</span></button>
               </div>
             </div>
             <div class="search-suggestions" id="searchSuggestions" hidden></div>
-          </div>
-          <div class="quick-row">
-            <button class="use-location" id="useLocation"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg> <span data-i18n="useLocation">Use my location</span></button>
-            <button data-quick="Haircut">Haircut</button><button data-quick="Rice curry">Rice curry</button><button data-quick="Facial">Facial</button>
           </div>
         </div>
         <div class="hero-art">
@@ -117,11 +125,10 @@
     <section class="trust-strip" aria-label="Platform highlights">
       <div class="wrap">
         <div class="hero-trust" id="heroTrustStats">
-          <div><b>250+</b><span data-i18n="trustSpots">Local spots</span></div>
-          <span class="trust-sep" aria-hidden="true"></span>
-          <div><b>4.8 <i class="trust-star" aria-hidden="true">★</i></b><span data-i18n="trustRating">Avg. rating</span></div>
-          <span class="trust-sep" aria-hidden="true"></span>
-          <div><b>6 Towns</b><span data-i18n="trustTowns">Island-wide</span></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-store"/></svg></span><div class="trust-copy"><b class="trust-value">250<span class="trust-highlight">+</span></b><span class="trust-label" data-i18n="trustSpots">Local spots</span></div></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-star-outline"/></svg></span><div class="trust-copy"><b class="trust-value">4.8 <span class="trust-highlight" aria-hidden="true">★</span></b><span class="trust-label" data-i18n="trustRating">Avg. rating</span></div></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-pin"/></svg></span><div class="trust-copy"><b class="trust-value">6<span class="trust-highlight">+</span></b><span class="trust-label" data-i18n="trustTowns">Towns covered</span></div></div>
+          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-compass"/></svg></span><div class="trust-copy"><b class="trust-value">100<span class="trust-highlight">%</span></b><span class="trust-label" data-i18n="trustDiscovery">Free discovery</span></div></div>
         </div>
       </div>
     </section>

@@ -94,7 +94,7 @@ export function animateCards(selector) {
 }
 
 /* ---------- 3. React Bits: CountUp Component (React 19) ---------- */
-function CountUp({ to, decimals = 0, suffix = '', star = false, duration = 1100 }) {
+function CountUp({ to, decimals = 0, suffix = '', suffixClass = '', star = false, duration = 1100 }) {
   const [val, setVal] = useState(prefersReduced ? to : 0);
   useEffect(() => {
     if (prefersReduced) { setVal(to); return; }
@@ -110,17 +110,23 @@ function CountUp({ to, decimals = 0, suffix = '', star = false, duration = 1100 
     return () => cancelAnimationFrame(raf);
   }, [to, duration]);
   const formatted = decimals ? val.toFixed(decimals) : Math.round(val).toString();
-  if (star) return h('b', null, `${formatted} `, h('i', { className: 'trust-star', 'aria-hidden': 'true' }, '★'));
-  return h('b', null, `${formatted}${suffix}`);
+  if (star) return h('b', { className: 'trust-value' }, `${formatted} `, h('span', { className: 'trust-highlight', 'aria-hidden': 'true' }, '★'));
+  return h('b', { className: 'trust-value' }, formatted, suffix && h('span', { className: suffixClass }, suffix));
+}
+
+function TrustItem({ icon, value, label }) {
+  return h('div', { className: 'trust-item' },
+    h('span', { className: 'trust-icon', 'aria-hidden': 'true' }, h('svg', { className: 'i' }, h('use', { href: `#i-${icon}` }))),
+    h('div', { className: 'trust-copy' }, value, h('span', { className: 'trust-label' }, label))
+  );
 }
 
 function HeroTrustBits({ labels }) {
   return h(React.Fragment, null,
-    h('div', null, h(CountUp, { to: 250, suffix: '+' }), h('span', null, labels.spots)),
-    h('span', { className: 'trust-sep', 'aria-hidden': 'true' }),
-    h('div', null, h(CountUp, { to: 4.8, decimals: 1, star: true }), h('span', null, labels.rating)),
-    h('span', { className: 'trust-sep', 'aria-hidden': 'true' }),
-    h('div', null, h(CountUp, { to: 6, suffix: labels.townsSuffix }), h('span', null, labels.towns))
+    h(TrustItem, { icon: 'store', value: h(CountUp, { to: 250, suffix: '+', suffixClass: 'trust-highlight' }), label: labels.spots }),
+    h(TrustItem, { icon: 'star-outline', value: h(CountUp, { to: 4.8, decimals: 1, star: true }), label: labels.rating }),
+    h(TrustItem, { icon: 'pin', value: h(CountUp, { to: 6, suffix: '+', suffixClass: 'trust-highlight' }), label: labels.towns }),
+    h(TrustItem, { icon: 'compass', value: h(CountUp, { to: 100, suffix: '%', suffixClass: 'trust-highlight' }), label: labels.discovery })
   );
 }
 

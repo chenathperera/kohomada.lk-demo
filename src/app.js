@@ -20,7 +20,7 @@ const trustLabelsForLang = () => ({
   spots: t('trustSpots'),
   rating: t('trustRating'),
   towns: t('trustTowns'),
-  townsSuffix: currentLang === 'si' ? ' නගර' : ' Towns'
+  discovery: t('trustDiscovery')
 });
 const scrollTo = (target, block = 'start') => {
   if (motionApi?.smoothScrollTo && block === 'start') { motionApi.smoothScrollTo(target); return; }
@@ -230,11 +230,13 @@ function renderBusinesses() {
   const words = queryWords(activeQuery), town = townSelect.value;
   const searchTown = Object.keys(townCenters).find(name => words.includes(name.toLowerCase()));
   const chosenTown = searchTown || (userCoords ? '' : town);
+  const chosenDistrict = !chosenTown && !userCoords ? districtSelect.value : '';
   const stem = activeCategory.toLowerCase().replace(/s$/, '');
   let rows = businesses.filter(b => {
     const haystack = `${b.name} ${b.category} ${b.place} ${b.services}`.toLowerCase();
     return (!activeCategory || activeCategory === 'More services' || b.category.toLowerCase().includes(stem))
       && (!chosenTown || b.place.toLowerCase().startsWith(chosenTown.toLowerCase()))
+      && (!chosenDistrict || districtOf[b.place.split(' · ')[0]] === chosenDistrict)
       && (!quickFilters.verified || b.verified)
       && (!quickFilters.topRated || parseFloat(b.rating) >= 4.8)
       && (!quickFilters.offers || Boolean(b.offer))
@@ -355,22 +357,45 @@ $$('[data-view]').forEach(button => button.onclick = () => {
 $('#moreBtn').onclick = () => { showAll = !showAll; renderBusinesses(); if (!showAll) scrollTo('#businesses'); };
 
 /* ---------- Town ---------- */
+let navbarLocation = '';
+function populateTownOptions(district, town = '') {
+  const towns = Object.keys(districtOf).filter(name => districtOf[name] === district);
+  townSelect.innerHTML = `<option value="" data-i18n="selectTown">${esc(t('selectTown'))}</option>`
+    + towns.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+  townSelect.disabled = !district;
+  townSelect.value = towns.includes(town) ? town : '';
+}
+function syncSearchLocationOptions() {
+  const district = districtSelect.value, town = townSelect.value;
+  districtSelect.innerHTML = `<option value="" data-i18n="selectDistrict">${esc(t('selectDistrict'))}</option>`
+    + [...new Set(Object.values(districtOf))].map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+  districtSelect.value = district;
+  populateTownOptions(district, town);
+}
+syncSearchLocationOptions();
+function syncNavbarLocation(value = navbarLocation) {
+  navbarLocation = value;
+  const label = $('#headerTown');
+  if (label) label.textContent = value || t('selectLocation');
+}
 function setTown(town, announce = true) {
-  townSelect.value = town;
-  districtSelect.value = districtOf[town];
-  $('#headerTown').textContent = town;
+  if (town && !districtOf[town]) return;
+  if (town) districtSelect.value = districtOf[town];
+  populateTownOptions(districtSelect.value, town);
+  syncNavbarLocation(town);
   userCoords = null;
   showAll = false;
   renderBusinesses();
-  if (announce) toast(`Showing local favourites around ${town}`);
+  if (announce && town) toast(t('showingTown').replace('{town}', town));
 }
 townSelect.onchange = () => setTown(townSelect.value);
-districtSelect.onchange = () => setTown(Object.keys(districtOf).find(town => districtOf[town] === districtSelect.value));
-$('#locationBtn').onclick = () => { showCustomer(); window.scrollTo({ top: 0 }); townSelect.focus(); toast('Choose your town to explore nearby'); };
+districtSelect.onchange = () => setTown('', false);
+$('#locationBtn').onclick = () => { showCustomer(); window.scrollTo({ top: 0 }); (districtSelect.value ? townSelect : districtSelect).focus(); toast(t('chooseTown')); };
+$('#pickOnMap').onclick = () => toast(t('mapPickerSoon'));
 
 /* ---------- Search ---------- */
 const searchInput = $('#smartSearch'), suggestionBox = $('#searchSuggestions'), clearButton = $('#clearSearch');
-const popularTerms = ['Barber shops', 'Restaurants', 'Haircut and beard trim', 'Pharmacy near Panadura'];
+const popularTerms = ['Barber shops', 'Restaurants', 'Haircut and beard trim', 'Pharmacies'];
 const recentKey = 'kohomada-recent-searches';
 const row = (term, iconName, note = '') => `<button class="suggestion-row" data-term="${esc(term)}">${icon(iconName)}<b>${esc(term)}</b><small>${esc(note)}</small></button>`;
 
@@ -385,7 +410,8 @@ function showSuggestions() {
   const q = searchInput.value.trim().toLowerCase(), recent = readStore(recentKey);
   let html;
   if (!q) {
-    html = `<h3>Popular near ${esc(townSelect.value)}</h3>${popularTerms.map(term => row(term, 'trend')).join('')}`;
+    const title = townSelect.value ? t('popularNear').replace('{town}', townSelect.value) : t('popularSearches');
+    html = `<h3>${esc(title)}</h3>${popularTerms.map(term => row(term, 'trend')).join('')}`;
     if (recent.length) html += `<h3>Recent searches <button id="clearRecent">Clear</button></h3>${recent.slice(0, 3).map(term => row(term, 'clock')).join('')}`;
   } else {
     const words = queryWords(q);
@@ -421,19 +447,7 @@ searchInput.addEventListener('keydown', event => {
 $('.smart-search-wrap').addEventListener('focusout', event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) suggestionBox.hidden = true; });
 $('#searchSubmit').onclick = () => submitSearch();
 clearButton.onclick = () => { clearSearch(); searchInput.focus(); };
-$$('[data-quick]').forEach(button => button.onclick = () => submitSearch(button.dataset.quick));
 document.addEventListener('click', event => { if (!event.target.closest('.smart-search') && !event.target.closest('.search-suggestions')) suggestionBox.hidden = true; });
-$('#useLocation').onclick = () => {
-  if (!navigator.geolocation) { toast('Location is not available. Choose your town above.'); return; }
-  toast('Checking your location…');
-  navigator.geolocation.getCurrentPosition(position => {
-    userCoords = [position.coords.latitude, position.coords.longitude];
-    $('#headerTown').textContent = 'Near you';
-    setSort('near');
-    scrollTo('#businesses');
-    toast('Sorted by distance from you');
-  }, () => toast('Location permission unavailable. Choose a town to explore nearby.'), { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
-};
 
 /* ---------- Map events ---------- */
 window.addEventListener('map-profile', event => openProfile(event.detail));
@@ -702,6 +716,7 @@ function openProfile(name, tab = 'overview') {
   document.body.classList.remove('in-dashboard');
   renderProfilePage(b);
   window.scrollTo({ top: 0, behavior: 'instant' });
+  syncHeaderBackdrop();
 }
 
 function renderProfilePage(b) {
@@ -1038,6 +1053,14 @@ $('#headerFreeList')?.addEventListener('click', openRegistration);
 /* ---------- Navigation and dashboard ---------- */
 const customerHome = $('#home'), dashboardView = $('#dashboardView'), menuBtn = $('#menuBtn'), mainNav = $('#mainNav');
 let savedScroll = 0;
+const siteHeader = $('.site-header');
+function syncHeaderBackdrop() {
+  const showBackdrop = window.scrollY > 8 || customerHome.hidden;
+  siteHeader.classList.toggle('has-backdrop', showBackdrop);
+}
+window.addEventListener('scroll', syncHeaderBackdrop, { passive: true });
+window.addEventListener('resize', syncHeaderBackdrop);
+syncHeaderBackdrop();
 function closeMenu() { mainNav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
 function showDashboard() {
   closeMenu();
@@ -1048,6 +1071,7 @@ function showDashboard() {
   dashboardView.hidden = false;
   document.body.classList.add('in-dashboard');
   window.scrollTo({ top: 0, behavior: 'instant' });
+  syncHeaderBackdrop();
   renderTasks();
   syncDashboard();
   drawRankChart();
@@ -1059,6 +1083,7 @@ function showCustomer() {
   customerHome.hidden = false;
   document.body.classList.remove('in-dashboard');
   window.scrollTo({ top: savedScroll, behavior: 'instant' });
+  syncHeaderBackdrop();
 }
 $$('[data-open-dashboard]').forEach(button => button.onclick = showDashboard);
 $('#customerViewBtn').onclick = showCustomer;
@@ -1068,6 +1093,14 @@ $$('.main-nav a, .brand').forEach(link => link.addEventListener('click', event =
   closeMenu();
   showCustomer();
   const target = link.getAttribute('href');
+  if (link.matches('.main-nav a')) {
+    $$('.main-nav a').forEach(item => {
+      const active = item === link;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
+  }
   if (target === '#home') window.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); else scrollTo(target);
 }));
 
@@ -1559,6 +1592,8 @@ function applyLanguage(lang, announce = false) {
     const val = t(el.dataset.i18n);
     if (val) el.textContent = val;
   });
+  syncNavbarLocation();
+  syncSearchLocationOptions();
   const heroH1 = $('#heroHeadline');
   if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
   if (searchInput) searchInput.placeholder = t('searchPlaceholder');
