@@ -182,38 +182,7 @@ function setCategory(name) {
   activeCategory = name;
   showAll = false;
   $$('[data-category]').forEach(card => card.setAttribute('aria-pressed', String(card.dataset.category === name)));
-  /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
   renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
 }
 
 /* ---------- Directory ---------- */
@@ -337,38 +306,7 @@ function toggleQuickFilter(key, force, rerender = true) {
   quickFilters[key] = typeof force === 'boolean' ? force : !quickFilters[key];
   const btn = $(`[data-qf="${key}"]`);
   if (btn) btn.setAttribute('aria-pressed', String(quickFilters[key]));
-  if (rerender) { showAll = false; /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
-  renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false); }
+  if (rerender) { showAll = false; renderBusinesses(); }
 }
 $$('[data-qf]').forEach(btn => btn.onclick = () => toggleQuickFilter(btn.dataset.qf));
 
@@ -407,107 +345,14 @@ $$('[data-sort]').forEach(button => button.onclick = () => setSort(button.datase
 function setSort(mode) {
   sortMode = mode;
   $$('[data-sort]').forEach(b => { b.classList.toggle('selected', b.dataset.sort === mode); b.setAttribute('aria-pressed', String(b.dataset.sort === mode)); });
-  /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
   renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
 }
 $$('[data-view]').forEach(button => button.onclick = () => {
   directoryView = button.dataset.view;
   $$('[data-view]').forEach(b => { b.classList.toggle('selected', b === button); b.setAttribute('aria-pressed', String(b === button)); });
-  /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
   renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
 });
-$('#moreBtn').onclick = () => { showAll = !showAll; /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
-  renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false); if (!showAll) scrollTo('#businesses'); };
+$('#moreBtn').onclick = () => { showAll = !showAll; renderBusinesses(); if (!showAll) scrollTo('#businesses'); };
 
 /* ---------- Town ---------- */
 function setTown(town, announce = true) {
@@ -516,38 +361,7 @@ function setTown(town, announce = true) {
   $('#headerTown').textContent = town;
   userCoords = null;
   showAll = false;
-  /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
   renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
   if (announce) toast(`Showing local favourites around ${town}`);
 }
 townSelect.onchange = () => setTown(townSelect.value);
@@ -565,38 +379,7 @@ function clearSearch() {
   searchInput.value = '';
   clearButton.hidden = true;
   suggestionBox.hidden = true;
-  /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
   renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
 }
 function showSuggestions() {
   const q = searchInput.value.trim().toLowerCase(), recent = readStore(recentKey);
@@ -626,38 +409,7 @@ function submitSearch(value = searchInput.value) {
   // A town in the search, or the home town of a business picked by name, moves the page to that town.
   const named = businesses.find(b => b.name.toLowerCase() === activeQuery.toLowerCase());
   const town = Object.keys(townCenters).find(name => words.includes(name.toLowerCase())) || named?.place.split(' · ')[0];
-  if (town && townCenters[town]) setTown(town, false); else { showAll = false; /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
-  renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false); }
+  if (town && townCenters[town]) setTown(town, false); else { showAll = false; renderBusinesses(); }
   scrollTo('#businesses');
 }
 searchInput.addEventListener('focus', showSuggestions);
@@ -1042,38 +794,7 @@ function renderProfilePage(b) {
     saved.has(b.name) ? saved.delete(b.name) : saved.add(b.name);
     writeStore('kohomada-saved', [...saved]);
     syncSavedBadge();
-    /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
-  renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
+    renderBusinesses();
     renderProfilePage(b);
     toast(saved.has(b.name) ? 'Saved to your local favourites' : 'Removed from your favourites');
   };
@@ -1306,38 +1027,7 @@ function openRegistration() {
     showCustomer();
     setCategory(categories.some(([, label]) => label === category) ? category : '');
     showAll = true;
-    /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
-function applyLanguage(lang, announce = false) {
-  currentLang = lang === 'si' ? 'si' : 'en';
-  try { localStorage.setItem(langKey, currentLang); } catch { /* ignore */ }
-  document.documentElement.lang = currentLang;
-  $$('[data-lang]').forEach(btn => {
-    const active = btn.dataset.lang === currentLang;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  $$('[data-i18n]').forEach(el => {
-    const val = t(el.dataset.i18n);
-    if (val) el.textContent = val;
-  });
-  const heroH1 = $('#heroHeadline');
-  if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder');
-  $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
-  renderCategories();
-  renderBusinesses();
-  renderCommunityReviews();
-  renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
-    if (currentBiz) renderProfilePage(currentBiz);
-  }
-  if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
-}
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
-
-applyLanguage(currentLang, false);
+    renderBusinesses();
     scrollTo('#businesses');
     toast('Your free demo listing is now live');
   };
@@ -1434,6 +1124,7 @@ function saveBizOverride(biz, patch) {
   const all = readObjStore(bizOverridesKey);
   all[biz.name] = { ...(all[biz.name] || {}), ...patch };
   writeObjStore(bizOverridesKey, all);
+  renderOffers();
   renderBusinesses();
   renderCommunityReviews();
   syncDashboard();
@@ -1796,6 +1487,64 @@ $$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
   if (target === '#dash-overview') window.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); else scrollTo(target, 'center');
 }));
 
+/* ---------- Top discounts ---------- */
+// Reads the same offer text that owners edit in the dashboard, so a new promotion shows up here too.
+function readDiscount(offer = '') {
+  const match = offer.match(/(\d+)\s*%|Rs\.?\s*([\d,]+)(?=\s*off)/i);
+  if (!match || !/\b(off|discount)\b/i.test(offer)) return null;
+  const amount = match[1] ? `${match[1]}%` : `Rs. ${match[2]}`;
+  const rest = match.index === 0 ? offer.slice(match[0].length).replace(/^\s*off\b/i, '').trim() : offer;
+  return { amount, size: match[1] ? Number(match[1]) : Number(match[2].replace(/,/g, '')) / 100, detail: rest.charAt(0).toUpperCase() + rest.slice(1) };
+}
+function renderOffers() {
+  const rail = $('#offersRail'), photos = new Set();
+  const offers = businesses.map(b => ({ b, discount: readDiscount(b.offer) })).filter(item => item.discount)
+    .sort((x, y) => y.discount.size - x.discount.size)
+    .filter(({ b }) => !photos.has(b.img) && photos.add(b.img)).slice(0, 6);
+  $('#offers').hidden = !offers.length;
+  rail.innerHTML = offers.map(({ b, discount }) => `<li class="offer-banner">
+    <div class="offer-banner-copy"><h3>${esc(t('offerAmount').replace('{amount}', discount.amount))}</h3><p>${esc(discount.detail)}</p>
+      <small>${esc(b.name)}, ${esc(b.place.split(' · ')[0])}</small>
+      <button class="btn" data-offer="${esc(b.name)}" aria-label="${esc(t('offerView'))}: ${esc(b.name)}">${esc(t('offerView'))}</button></div>
+    ${photo(b, 640)}</li>`).join('');
+  $$('[data-offer]', rail).forEach(button => button.onclick = () => openProfile(button.dataset.offer, 'offers'));
+  syncOfferArrows();
+}
+function syncOfferArrows() {
+  const rail = $('#offersRail'), end = rail.scrollWidth - rail.clientWidth;
+  $('#offersPrev').disabled = rail.scrollLeft < 4;
+  $('#offersNext').disabled = rail.scrollLeft > end - 4;
+}
+let offerFrame = 0;
+let offerIndex = null; // where the arrows last sent the rail; forgotten once the visitor scrolls it by hand
+function slideOffers(direction) {
+  const rail = $('#offersRail'), starts = [...rail.children].map(item => item.offsetLeft - rail.children[0].offsetLeft);
+  const end = rail.scrollWidth - rail.clientWidth, last = starts.findIndex(left => left >= end - 4);
+  const nearest = starts.reduce((best, left, i) => Math.abs(left - rail.scrollLeft) < Math.abs(starts[best] - rail.scrollLeft) ? i : best, 0);
+  offerIndex = Math.max(0, Math.min(last < 0 ? starts.length - 1 : last, (offerIndex ?? nearest) + direction));
+  glideRail(rail, Math.min(starts[offerIndex], end));
+}
+function glideRail(rail, to) {
+  cancelAnimationFrame(offerFrame);
+  const from = rail.scrollLeft, start = performance.now(), length = calm.matches ? 1 : 420;
+  rail.style.scrollSnapType = 'none'; // snapping would fight the animation
+  const step = now => {
+    const progress = Math.min(Math.max(now - start, 0) / length, 1);
+    rail.scrollLeft = from + (to - from) * (1 - (1 - progress) ** 3);
+    if (progress < 1) offerFrame = requestAnimationFrame(step); else rail.style.scrollSnapType = '';
+  };
+  offerFrame = requestAnimationFrame(step);
+}
+['wheel', 'touchstart', 'focusin'].forEach(type => $('#offersRail').addEventListener(type, () => {
+  cancelAnimationFrame(offerFrame);
+  $('#offersRail').style.scrollSnapType = '';
+  offerIndex = null;
+}, { passive: true }));
+$('#offersPrev').onclick = () => slideOffers(-1);
+$('#offersNext').onclick = () => slideOffers(1);
+$('#offersRail').addEventListener('scroll', syncOfferArrows, { passive: true });
+new ResizeObserver(syncOfferArrows).observe($('#offersRail'));
+
 /* ---------- Bilingual (EN / SI) Language Switcher ---------- */
 function applyLanguage(lang, announce = false) {
   currentLang = lang === 'si' ? 'si' : 'en';
@@ -1814,6 +1563,7 @@ function applyLanguage(lang, announce = false) {
   if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
   if (searchInput) searchInput.placeholder = t('searchPlaceholder');
   $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
+  renderOffers();
   renderCategories();
   renderBusinesses();
   renderCommunityReviews();
