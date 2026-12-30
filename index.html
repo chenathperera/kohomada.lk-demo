@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="/public/kohomada-brand.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@500;700;800&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="/src/style.css" />
   <link rel="stylesheet" href="/src/dashboard.css" />
@@ -138,7 +138,7 @@
         <div class="section-heading offers-heading">
           <div>
             <span class="section-eyebrow" data-i18n="qfOffers">Deals &amp; offers</span>
-            <h2 data-i18n="offersTitle">Top discounts</h2>
+            <h2 data-i18n-html="offersTitle">Top <span class="hl">discounts</span></h2>
             <p data-i18n="offersSub">Good deals from local places across Sri Lanka. These are sample offers.</p>
           </div>
           <div class="offers-arrows"><button class="icon-btn" id="offersPrev" aria-label="Previous offers" aria-controls="offersRail"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><button class="icon-btn" id="offersNext" aria-label="More offers" aria-controls="offersRail"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
@@ -151,7 +151,7 @@
       <div class="wrap">
         <div class="section-heading">
           <span class="section-eyebrow">Explore Categories</span>
-          <h2 data-i18n="catTitle">What are you in the mood for?</h2>
+          <h2 data-i18n-html="catTitle">What are you in the <span class="hl">mood</span> for?</h2>
           <p data-i18n="catSub">Start with a category. Your next favourite is waiting.</p>
         </div>
         <div class="category-grid" id="categoryGrid"></div>
@@ -199,7 +199,7 @@
         <div class="section-heading business-heading">
           <div>
             <span class="section-eyebrow">Top Rated Nearby</span>
-            <h2><span data-i18n="dirTitlePrefix">Places worth knowing in</span> <span id="directoryTown">Panadura</span></h2>
+            <h2><span data-i18n="dirTitlePrefix">Places worth knowing in</span> <span id="directoryTown" class="hl">Panadura</span></h2>
             <p data-i18n="dirSub">Good people, great service, right around the corner. All listings are fictional demo content.</p>
           </div>
           <div class="business-tools">
@@ -230,7 +230,7 @@
         <div class="section-heading business-heading">
           <div>
             <span class="section-eyebrow">Community Voices</span>
-            <h2 data-i18n="commTitle">What locals are saying</h2>
+            <h2 data-i18n-html="commTitle">What <span class="hl">locals</span> are saying</h2>
             <p data-i18n="commSub">Real community reviews and feedback from neighbours across Sri Lanka.</p>
           </div>
           <div class="business-tools">
@@ -246,7 +246,7 @@
       <div class="wrap owner-row">
         <div>
           <span class="section-eyebrow">For Local Businesses</span>
-          <h2 data-i18n="ownerTitle">Your business has a place here.</h2>
+          <h2 data-i18n-html="ownerTitle">Your business has a <span class="hl">place</span> here.</h2>
           <p data-i18n="ownerSub">Get discovered by the people around you. A little more visibility can go a long way.</p>
           <div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn btn-purple" id="registerBtn" data-i18n="listBizBtn">List your business</button><button class="btn btn-white" data-open-dashboard data-i18n="navDashboard">Business dashboard</button></div>
         </div>

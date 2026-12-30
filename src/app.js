@@ -45,7 +45,7 @@ const categories = [
 const artFor = category => (categories.find(([, name]) => name === category) || ['more'])[0];
 const townCenters = { Panadura: [6.7132, 79.9044], Kalutara: [6.5854, 79.9607], Moratuwa: [6.7731, 79.8811], Colombo: [6.9271, 79.8612], Galle: [6.0535, 80.221], Kandy: [7.2906, 80.6337] };
 const districtOf = { Panadura: 'Kalutara', Kalutara: 'Kalutara', Colombo: 'Colombo', Moratuwa: 'Colombo', Galle: 'Galle', Kandy: 'Kandy' };
-const PAGE = 6;
+const PAGE = 8;
 const bizOverridesKey = 'kohomada-biz-overrides';
 const contactedLeadsKey = 'kohomada-contacted-leads';
 businesses.push(...readStore('kohomada-registered-demo-businesses'));
@@ -1592,6 +1592,10 @@ function applyLanguage(lang, announce = false) {
     const val = t(el.dataset.i18n);
     if (val) el.textContent = val;
   });
+  $$('[data-i18n-html]').forEach(el => {
+    const val = t(el.dataset.i18nHtml);
+    if (val) el.innerHTML = val;
+  });
   syncNavbarLocation();
   syncSearchLocationOptions();
   const heroH1 = $('#heroHeadline');
@@ -1610,6 +1614,25 @@ function applyLanguage(lang, announce = false) {
   }
   if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
 }
-$$('[data-lang]').forEach(btn => btn.onclick = () => applyLanguage(btn.dataset.lang, true));
+let langSwitchTimer = null;
+function switchLanguage(lang) {
+  const next = lang === 'si' ? 'si' : 'en';
+  if (next === currentLang) return;
+  if (calm.matches) { applyLanguage(next, true); return; }
+  clearTimeout(langSwitchTimer);
+  $$('[data-lang]').forEach(btn => {
+    const active = btn.dataset.lang === next;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.documentElement.classList.add('lang-switching');
+  langSwitchTimer = setTimeout(() => {
+    applyLanguage(next, true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove('lang-switching');
+    }));
+  }, 180);
+}
+$$('[data-lang]').forEach(btn => btn.onclick = () => switchLanguage(btn.dataset.lang));
 
 applyLanguage(currentLang, false);
