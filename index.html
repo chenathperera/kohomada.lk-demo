@@ -51,6 +51,10 @@
     <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98m-.01-10.98-6.82 3.98"/></symbol>
     <symbol id="i-quote" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6A3 3 0 0 0 13.4 13.4M9.9 5.1A10.6 10.6 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a17.6 17.6 0 0 1-3.1 3.9M6.6 6.6A17.7 17.7 0 0 0 2 12s3.5 6.5 10 6.5c1.5 0 2.9-.3 4.1-.9"/></symbol>
     <symbol id="c-barber" viewBox="0 0 48 48"><rect x="15" y="11" width="18" height="26" fill="#fff"/><path d="M15 19l18-8v5l-18 8zM15 35l18-8v5l-11 5h-7z" fill="#f4604e"/><path d="M15 27l18-8v5l-18 8z" fill="#0fb4c8"/><rect x="11.500" y="5" width="25" height="7.500" rx="3.750" fill="#4b0480"/><rect x="11.500" y="35.500" width="25" height="7.500" rx="3.750" fill="#4b0480"/></symbol>
     <symbol id="c-food" viewBox="0 0 48 48"><path d="M9 25a15 13 0 0 1 30 0z" fill="#fff"/><path d="M24 12a15 13 0 0 1 15 13H26c-5-3-6-9-2-13z" fill="#ffd91a"/><circle cx="17" cy="20" r="3" fill="#f4604e"/><path d="M27 21c2-4 6-5 9-4-1 4-4 6-9 4z" fill="#17a86b"/><path d="M4 24h40c0 9-6 16-13 17v2H17v-2C10 40 4 33 4 24z" fill="#4b0480"/></symbol>
     <symbol id="c-clothes" viewBox="0 0 48 48"><path d="M17 7 4 14l5 11 5-2v18h20V23l5 2 5-11-13-7a7 6 0 0 1-14 0z" fill="#4b0480"/><path d="M14 27h20v5H14z" fill="#ffd91a"/><path d="M14 34h20v3H14z" fill="#fff"/></symbol>
@@ -92,7 +96,7 @@
     <section class="hero">
       <div class="wrap hero-row">
         <div class="hero-copy">
-          <div class="hero-eyebrow"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span><strong data-i18n="eyebrowLead">Sri Lanka’s</strong> <span data-i18n="eyebrowText">neighbourhood discovery guide</span></span></div>
+          <div class="hero-eyebrow"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span data-i18n-html="eyebrowHtml">ගමම එක <strong>තැනකට</strong> — Every business has a story, <strong>let’s tell yours</strong></span></div>
           <h1 id="heroHeadline">Good things are <span>closer</span> than you think.</h1>
           <p data-i18n="heroSub">Find the local favourites, hidden gems and trusted businesses that make your neighbourhood feel like home.</p>
           <div class="smart-search-wrap">
@@ -122,13 +126,16 @@
       </div>
     </section>
 
-    <section class="trust-strip" aria-label="Platform highlights">
+    <section class="town-welcome-strip" id="townWelcomeStrip" hidden aria-live="polite">
       <div class="wrap">
-        <div class="hero-trust" id="heroTrustStats">
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-store"/></svg></span><div class="trust-copy"><b class="trust-value">250<span class="trust-highlight">+</span></b><span class="trust-label" data-i18n="trustSpots">Local spots</span></div></div>
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-star-outline"/></svg></span><div class="trust-copy"><b class="trust-value">4.8 <span class="trust-highlight" aria-hidden="true">★</span></b><span class="trust-label" data-i18n="trustRating">Avg. rating</span></div></div>
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-pin"/></svg></span><div class="trust-copy"><b class="trust-value">6<span class="trust-highlight">+</span></b><span class="trust-label" data-i18n="trustTowns">Towns covered</span></div></div>
-          <div class="trust-item"><span class="trust-icon" aria-hidden="true"><svg class="i"><use href="#i-compass"/></svg></span><div class="trust-copy"><b class="trust-value">100<span class="trust-highlight">%</span></b><span class="trust-label" data-i18n="trustDiscovery">Free discovery</span></div></div>
+        <div class="town-welcome-card">
+          <div class="town-welcome-left">
+            <span class="town-welcome-icon" aria-hidden="true"><svg class="i"><use href="#i-pin"/></svg></span>
+            <div class="town-welcome-copy">
+              <h2 id="townWelcomeTitle">Welcome to <span id="townWelcomeName"></span></h2>
+              <p id="townWelcomeSub">Discover local spots, top discounts, and trusted businesses near you.</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -141,9 +148,21 @@
             <h2 data-i18n-html="offersTitle">Top <span class="hl">discounts</span></h2>
             <p data-i18n="offersSub">Good deals from local places across Sri Lanka. These are sample offers.</p>
           </div>
-          <div class="offers-arrows"><button class="icon-btn" id="offersPrev" aria-label="Previous offers" aria-controls="offersRail"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><button class="icon-btn" id="offersNext" aria-label="More offers" aria-controls="offersRail"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+          <div class="offers-arrows" id="offersArrows" hidden><button class="icon-btn" id="offersPrev" aria-label="Previous offers" aria-controls="offersRail"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><button class="icon-btn" id="offersNext" aria-label="More offers" aria-controls="offersRail"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
         </div>
-        <ul class="offers-rail" id="offersRail"></ul>
+        <div class="offers-featured-banner">
+          <div class="offers-featured-copy">
+            <span class="offers-featured-badge">OUR VISION 2027</span>
+            <h3>One Village, <span>One Platform</span></h3>
+          </div>
+          <div class="offers-featured-actions">
+            <button type="button" class="btn offers-featured-cta" id="exploreDealsBtn" aria-expanded="false" aria-controls="offersRailWrap">Explore local deals</button>
+            <button type="button" class="btn offers-featured-secondary" data-open-dashboard>Promote your business</button>
+          </div>
+        </div>
+        <div class="offers-rail-wrap" id="offersRailWrap" aria-hidden="true">
+          <ul class="offers-rail" id="offersRail"></ul>
+        </div>
       </div>
     </section>
 
@@ -160,22 +179,18 @@
 
     <section class="showcase-section" id="discover">
       <div class="wrap showcase-row">
-        <div class="showcase-visual" aria-hidden="true">
-          <div class="showcase-card showcase-card-main">
-            <div class="showcase-card-top">
-              <span class="showcase-pill-green"><svg class="i"><use href="#i-check"/></svg> Verified Local</span>
-              <span class="showcase-rating"><b>4.9</b> ★</span>
-            </div>
-            <h3>Urban Barber Studio</h3>
-            <p>Galle Road, Panadura · Open until 8:30 PM</p>
-            <div class="showcase-tags">
-              <span>Haircut &amp; Fade</span>
-              <span>Instant Booking</span>
-              <span class="showcase-tag-amber">15% Weekend Offer</span>
+        <div class="showcase-visual">
+          <div class="showcase-slider-head">
+            <span class="showcase-slider-label"><svg class="i" aria-hidden="true"><use href="#i-star-outline"/></svg> Top Kohomada Score</span>
+            <div class="showcase-arrows">
+              <button type="button" class="icon-btn" id="showcasePrev" aria-label="Previous top business" aria-controls="showcaseTrack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+              <button type="button" class="icon-btn" id="showcaseNext" aria-label="Next top business" aria-controls="showcaseTrack"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
             </div>
           </div>
+          <div class="showcase-track" id="showcaseTrack" role="region" aria-label="Highest Kohomada Score businesses" tabindex="0"></div>
+          <div class="showcase-dots" id="showcaseDots" aria-label="Slide navigation"></div>
           <div class="showcase-card showcase-card-float">
-            <span class="showcase-float-icon"><svg class="i"><use href="#i-pin"/></svg></span>
+            <span class="showcase-float-icon"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span>
             <div>
               <b>Right in your neighbourhood</b>
               <small>Verified hours, real reviews &amp; instant WhatsApp</small>

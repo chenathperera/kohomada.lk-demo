@@ -137,13 +137,15 @@ function toast(text) {
 
 const modal = $('#modal');
 let returnFocus = null;
-function openModal(title, text) {
+function openModal(title, text, extraHtml = '', mediaHtml = '', okLabel = '') {
   if (!modal.classList.contains('open')) returnFocus = document.activeElement;
   $('#modalTitle').textContent = title;
   $('#modalText').textContent = text;
-  $('#modalExtra').innerHTML = '';
-  $('#modalMedia').innerHTML = '';
-  $('#modalOk').hidden = false;
+  $('#modalExtra').innerHTML = extraHtml || '';
+  $('#modalMedia').innerHTML = mediaHtml || '';
+  const okBtn = $('#modalOk');
+  okBtn.textContent = okLabel || 'Sounds good';
+  okBtn.hidden = false;
   modal.classList.add('open');
   document.body.classList.add('modal-open');
   $('.modal-card').scrollTop = 0;
@@ -373,10 +375,27 @@ function syncSearchLocationOptions() {
   populateTownOptions(district, town);
 }
 syncSearchLocationOptions();
+function syncTownWelcome(place = navbarLocation) {
+  const strip = $('#townWelcomeStrip');
+  if (!strip) return;
+  const activePlace = (place || '').trim();
+  strip.hidden = !activePlace;
+  if (!activePlace) return;
+  const nameEl = $('#townWelcomeName');
+  const subEl = $('#townWelcomeSub');
+  if (nameEl) nameEl.textContent = activePlace;
+  const dist = districtOf[activePlace];
+  if (subEl) {
+    subEl.textContent = currentLang === 'si'
+      ? `${dist ? `${dist} දිස්ත්‍රික්කය · ` : ''}${activePlace} අවට විශේෂ වට්ටම් සහ ජනප්‍රිය ව්‍යාපාර සොයාගන්න.`
+      : `${dist ? `${dist} District · ` : ''}Discover local spots, top discounts, and trusted businesses in ${activePlace}.`;
+  }
+}
 function syncNavbarLocation(value = navbarLocation) {
   navbarLocation = value;
   const label = $('#headerTown');
   if (label) label.textContent = value || t('selectLocation');
+  syncTownWelcome(value);
 }
 function setTown(town, announce = true) {
   if (town && !districtOf[town]) return;
@@ -386,11 +405,84 @@ function setTown(town, announce = true) {
   userCoords = null;
   showAll = false;
   renderBusinesses();
+  renderShowcaseTopScores();
   if (announce && town) toast(t('showingTown').replace('{town}', town));
 }
 townSelect.onchange = () => setTown(townSelect.value);
 districtSelect.onchange = () => setTown('', false);
-$('#locationBtn').onclick = () => { showCustomer(); window.scrollTo({ top: 0 }); (districtSelect.value ? townSelect : districtSelect).focus(); toast(t('chooseTown')); };
+function openLocationPicker() {
+  const districts = [...new Set(Object.values(districtOf))];
+  const towns = Object.keys(districtOf);
+  const currentDistrict = districtSelect.value || '';
+  const currentTown = townSelect.value || navbarLocation || '';
+  const isSi = currentLang === 'si';
+  openModal(
+    isSi ? 'ඔබේ ප්‍රදේශය තෝරන්න' : 'Select your location',
+    isSi ? 'ඔබ අවට ජනප්‍රිය ස්ථාන බැලීමට නගරයක් තෝරන්න.' : 'Choose a district and town, or tap a popular town below.',
+    `<div class="loc-modal-body">
+      <div class="loc-quick-grid">
+        ${towns.map(name => `<button type="button" class="loc-town-chip ${currentTown === name ? 'active' : ''}" data-pick-town="${esc(name)}">${icon('pin')}<span>${esc(name)}</span></button>`).join('')}
+        <button type="button" class="loc-town-chip ${!currentTown ? 'active' : ''}" data-pick-town=""><span>${isSi ? 'සියලුම නගර' : 'All Sri Lanka'}</span></button>
+      </div>
+      <div class="loc-modal-selects">
+        <div class="auth-field">
+          <label for="modalDistrict">${esc(t('districtLabel'))}</label>
+          <select id="modalDistrict">
+            <option value="">${esc(t('selectDistrict'))}</option>
+            ${districts.map(d => `<option value="${esc(d)}" ${currentDistrict === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="auth-field">
+          <label for="modalTown">${esc(t('townLabel'))}</label>
+          <select id="modalTown" ${!currentDistrict ? 'disabled' : ''}></select>
+        </div>
+      </div>
+      <button type="button" class="btn btn-purple" id="applyModalLocation" style="width:100%">${isSi ? 'ස්ථානය තහවුරු කරන්න' : 'Apply location'}</button>
+    </div>`,
+    null,
+    isSi ? 'වසන්න' : 'Close'
+  );
+  const mDist = $('#modalDistrict'), mTown = $('#modalTown');
+  const syncModalTowns = (dist, selectedTown = '') => {
+    const list = towns.filter(n => districtOf[n] === dist);
+    mTown.innerHTML = `<option value="">${esc(t('selectTown'))}</option>`
+      + list.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    mTown.disabled = !dist;
+    mTown.value = list.includes(selectedTown) ? selectedTown : '';
+  };
+  syncModalTowns(currentDistrict, currentTown);
+  mDist.onchange = () => syncModalTowns(mDist.value, '');
+  $$('[data-pick-town]', $('#modalExtra')).forEach(btn => btn.onclick = () => {
+    const picked = btn.dataset.pickTown;
+    if (picked) {
+      setTown(picked, true);
+    } else {
+      districtSelect.value = '';
+      setTown('', false);
+      toast(isSi ? 'ශ්‍රී ලංකාව පුරා ස්ථාන පෙන්වයි' : 'Showing places across Sri Lanka');
+    }
+    closeModal();
+  });
+  $('#applyModalLocation').onclick = () => {
+    if (mTown.value) {
+      setTown(mTown.value, true);
+    } else if (mDist.value) {
+      districtSelect.value = mDist.value;
+      populateTownOptions(mDist.value, '');
+      syncNavbarLocation(mDist.value);
+      userCoords = null;
+      showAll = false;
+      renderBusinesses();
+      toast(t('showingTown').replace('{town}', mDist.value));
+    } else {
+      districtSelect.value = '';
+      setTown('', false);
+      toast(isSi ? 'ශ්‍රී ලංකාව පුරා ස්ථාන පෙන්වයි' : 'Showing places across Sri Lanka');
+    }
+    closeModal();
+  };
+}
+$('#locationBtn').onclick = openLocationPicker;
 $('#pickOnMap').onclick = () => toast(t('mapPickerSoon'));
 
 /* ---------- Search ---------- */
@@ -1520,6 +1612,80 @@ $$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
   if (target === '#dash-overview') window.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); else scrollTo(target, 'center');
 }));
 
+/* ---------- Top Kohomada Score showcase slider ---------- */
+let showcaseSlideIndex = 0;
+function getTopScoreBusinesses() {
+  const town = townSelect?.value || '';
+  const sorted = [...businesses].sort((a, b) => (b.score - a.score) || (Number(b.rating) - Number(a.rating)));
+  if (town) {
+    const inTown = sorted.filter(b => b.place.toLowerCase().startsWith(town.toLowerCase()));
+    if (inTown.length >= 2) return inTown.slice(0, 6);
+  }
+  return sorted.slice(0, 6);
+}
+function syncShowcaseControls() {
+  const track = $('#showcaseTrack');
+  const prev = $('#showcasePrev');
+  const next = $('#showcaseNext');
+  if (!track || !track.children.length) return;
+  const slideWidth = track.children[0].offsetWidth + 14;
+  const idx = Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / Math.max(1, slideWidth))));
+  showcaseSlideIndex = idx;
+  if (prev) prev.disabled = idx <= 0;
+  if (next) next.disabled = idx >= track.children.length - 1;
+  $$('.showcase-dot', $('#showcaseDots')).forEach((dot, i) => {
+    dot.classList.toggle('active', i === idx);
+    dot.setAttribute('aria-current', i === idx ? 'true' : 'false');
+  });
+}
+function goShowcaseSlide(index) {
+  const track = $('#showcaseTrack');
+  if (!track || !track.children.length) return;
+  const clamped = Math.max(0, Math.min(track.children.length - 1, index));
+  const target = track.children[clamped];
+  track.scrollTo({ left: target.offsetLeft - track.offsetLeft, behavior: calm.matches ? 'instant' : 'smooth' });
+  showcaseSlideIndex = clamped;
+  syncShowcaseControls();
+}
+function renderShowcaseTopScores() {
+  const track = $('#showcaseTrack');
+  const dots = $('#showcaseDots');
+  if (!track || !dots) return;
+  const items = getTopScoreBusinesses();
+  track.innerHTML = items.map(b => {
+    const stats = getBusinessStats(b);
+    const shortOffer = b.offer ? (b.offer.length > 34 ? `${b.offer.slice(0, 32)}…` : b.offer) : '';
+    return `<article class="showcase-card showcase-card-main showcase-slide" data-showcase-open="${esc(b.name)}">
+      <div class="showcase-card-top">
+        <div class="showcase-score-wrap">
+          ${b.verified ? `<span class="showcase-pill-green">${icon('check')} Verified Local</span>` : ''}
+          <span class="showcase-score-pill">Kohomada Score <b>${esc(b.score)}</b></span>
+        </div>
+        <span class="showcase-rating"><b>${esc(stats.rating)}</b> ★</span>
+      </div>
+      <h3>${esc(b.name)}</h3>
+      <p>${esc(b.address || b.place)} · ${esc(b.open)}</p>
+      <div class="showcase-tags">
+        <span>${esc(b.category)}</span>
+        <span>${esc(b.place.split(' · ')[0])}</span>
+        ${shortOffer ? `<span class="showcase-tag-amber">${esc(shortOffer)}</span>` : ''}
+      </div>
+    </article>`;
+  }).join('');
+  dots.innerHTML = items.map((b, i) =>
+    `<button type="button" class="showcase-dot ${i === 0 ? 'active' : ''}" data-showcase-dot="${i}" aria-label="Show ${esc(b.name)}"></button>`
+  ).join('');
+  $$('[data-showcase-open]', track).forEach(card => card.onclick = () => openProfile(card.dataset.showcaseOpen));
+  $$('[data-showcase-dot]', dots).forEach(dot => dot.onclick = () => goShowcaseSlide(Number(dot.dataset.showcaseDot)));
+  track.scrollLeft = 0;
+  showcaseSlideIndex = 0;
+  syncShowcaseControls();
+}
+$('#showcasePrev')?.addEventListener('click', () => goShowcaseSlide(showcaseSlideIndex - 1));
+$('#showcaseNext')?.addEventListener('click', () => goShowcaseSlide(showcaseSlideIndex + 1));
+$('#showcaseTrack')?.addEventListener('scroll', () => requestAnimationFrame(syncShowcaseControls), { passive: true });
+renderShowcaseTopScores();
+
 /* ---------- Top discounts ---------- */
 // Reads the same offer text that owners edit in the dashboard, so a new promotion shows up here too.
 function readDiscount(offer = '') {
@@ -1535,7 +1701,7 @@ function renderOffers() {
     .sort((x, y) => y.discount.size - x.discount.size)
     .filter(({ b }) => !photos.has(b.img) && photos.add(b.img)).slice(0, 6);
   $('#offers').hidden = !offers.length;
-  rail.innerHTML = offers.map(({ b, discount }) => `<li class="offer-banner">
+  rail.innerHTML = offers.map(({ b, discount }, i) => `<li class="offer-banner" style="--offer-i:${i}">
     <div class="offer-banner-copy"><h3>${esc(t('offerAmount').replace('{amount}', discount.amount))}</h3><p>${esc(discount.detail)}</p>
       <small>${esc(b.name)}, ${esc(b.place.split(' · ')[0])}</small>
       <button class="btn" data-offer="${esc(b.name)}" aria-label="${esc(t('offerView'))}: ${esc(b.name)}">${esc(t('offerView'))}</button></div>
@@ -1543,6 +1709,25 @@ function renderOffers() {
   $$('[data-offer]', rail).forEach(button => button.onclick = () => openProfile(button.dataset.offer, 'offers'));
   syncOfferArrows();
 }
+function setOffersExpanded(open) {
+  const wrap = $('#offersRailWrap');
+  const btn = $('#exploreDealsBtn');
+  const arrows = $('#offersArrows');
+  if (!wrap || !btn) return;
+  wrap.classList.toggle('is-open', open);
+  wrap.setAttribute('aria-hidden', String(!open));
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open
+    ? (currentLang === 'si' ? 'වට්ටම් සඟවන්න' : 'Hide local deals')
+    : (currentLang === 'si' ? 'වට්ටම් බලන්න' : 'Explore local deals');
+  if (arrows) arrows.hidden = !open;
+  if (open) requestAnimationFrame(() => syncOfferArrows());
+}
+$('#exploreDealsBtn')?.addEventListener('click', () => {
+  const wrap = $('#offersRailWrap');
+  const willOpen = !wrap?.classList.contains('is-open');
+  setOffersExpanded(willOpen);
+});
 function syncOfferArrows() {
   const rail = $('#offersRail'), end = rail.scrollWidth - rail.clientWidth;
   $('#offersPrev').disabled = rail.scrollLeft < 4;
@@ -1614,6 +1799,7 @@ function applyLanguage(lang, announce = false) {
   }
   if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
 }
+
 let langSwitchTimer = null;
 function switchLanguage(lang) {
   const next = lang === 'si' ? 'si' : 'en';
