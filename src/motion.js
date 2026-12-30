@@ -64,7 +64,7 @@ function initHeroAndScrollAnimations() {
   }
 
   // Scroll-triggered reveals for sections
-  document.querySelectorAll('.category-section .section-heading, .business-section .section-heading, .community-section .section-heading, .owner-row').forEach(section => {
+  document.querySelectorAll('.category-section .section-heading, .showcase-row, .business-section .section-heading, .community-section .section-heading, .owner-row').forEach(section => {
     gsap.fromTo(section,
       { opacity: 0, y: 26 },
       {
@@ -94,7 +94,7 @@ export function animateCards(selector) {
 }
 
 /* ---------- 3. React Bits: CountUp Component (React 19) ---------- */
-function CountUp({ to, decimals = 0, suffix = '', duration = 1100 }) {
+function CountUp({ to, decimals = 0, suffix = '', star = false, duration = 1100 }) {
   const [val, setVal] = useState(prefersReduced ? to : 0);
   useEffect(() => {
     if (prefersReduced) { setVal(to); return; }
@@ -110,6 +110,7 @@ function CountUp({ to, decimals = 0, suffix = '', duration = 1100 }) {
     return () => cancelAnimationFrame(raf);
   }, [to, duration]);
   const formatted = decimals ? val.toFixed(decimals) : Math.round(val).toString();
+  if (star) return h('b', null, `${formatted} `, h('i', { className: 'trust-star', 'aria-hidden': 'true' }, '★'));
   return h('b', null, `${formatted}${suffix}`);
 }
 
@@ -117,7 +118,7 @@ function HeroTrustBits({ labels }) {
   return h(React.Fragment, null,
     h('div', null, h(CountUp, { to: 250, suffix: '+' }), h('span', null, labels.spots)),
     h('span', { className: 'trust-sep', 'aria-hidden': 'true' }),
-    h('div', null, h(CountUp, { to: 4.8, decimals: 1, suffix: ' ★' }), h('span', null, labels.rating)),
+    h('div', null, h(CountUp, { to: 4.8, decimals: 1, star: true }), h('span', null, labels.rating)),
     h('span', { className: 'trust-sep', 'aria-hidden': 'true' }),
     h('div', null, h(CountUp, { to: 6, suffix: labels.townsSuffix }), h('span', null, labels.towns))
   );
