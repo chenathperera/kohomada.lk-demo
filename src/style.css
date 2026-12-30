@@ -164,7 +164,7 @@ img { max-width: 100%; }
   flex: none;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: var(--purple-soft) url('/kohomada-brand.png') 50.5% 21% / 280%;
+  background: var(--purple-soft) url('/public/kohomada-brand.png') 50.5% 21% / 280%;
 }
 .brand-word { font: 700 23px/1 var(--font-heading); letter-spacing: -.02em; color: var(--ink); }
 .brand-word b { color: var(--purple); font-weight: 700; }
