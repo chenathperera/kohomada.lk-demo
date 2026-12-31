@@ -1,4 +1,4 @@
-import { businesses } from './data.js';
+import { businesses, sampleJobs, JOB_CATEGORIES, sampleDoctors, DOCTOR_SPECIALTIES } from './data.js';
 import { translations, categoryLabelsSi, bookingCtaSi } from './i18n.js';
 import { BROWSE_CATEGORY } from '../config/categories';
 import { DEFAULT_TOWN, DISTRICT_OF, TOWN_CENTERS } from '../config/locations';
@@ -36,7 +36,7 @@ import('./motion.js')
 /* ---------- Data ---------- */
 const categories = [
   ['barber', 'Barber shops'], ['food', 'Restaurants'], ['clothes', 'Clothing'], ['beauty', 'Beauty salons'],
-  ['grocery', 'Grocery stores'], ['tuk', 'Vehicle services'], ['pharmacy', 'Pharmacies'], ['fitness', 'Fitness'],
+  ['grocery', 'Grocery stores'], ['tuk', 'Vehicle services'], ['pharmacy', 'Pharmacies'], ['doctor', 'Doctors & Health'], ['fitness', 'Fitness'],
   ['hotel', 'Hotels'], ['hardware', 'Hardware'], ['phone', 'Electronics'], ['more', 'More services'],
 ];
 /** The home page category a business is found under. Categories without a card of their own are under "More services". */
@@ -71,6 +71,13 @@ const toListing = record => ({
   website: /^https?:/i.test(record.website || '') ? record.website : '',
   established: record.yearEstablished,
   logoUrl: record.logoUrl,
+  profileImage: record.profileImage || null,
+  socialLinks: record.socialLinks || null,
+  photos: Array.isArray(record.photos) ? record.photos : [],
+  promotions: Array.isArray(record.promotions) ? record.promotions : [],
+  offer: Array.isArray(record.promotions) && record.promotions[0]
+    ? [record.promotions[0].badge, record.promotions[0].title].filter(Boolean).join(' · ')
+    : '',
 });
 /** Whether a real business is open right now, worked out from the hours its owner gave. */
 function openLabel(b) {
@@ -94,14 +101,16 @@ const bookingConfigs = {
   'Barber shops': { cta: 'Book appointment', slots: ['9:30 am', '11:00 am', '1:30 pm', '3:00 pm', '5:00 pm', '6:30 pm'] },
   'Restaurants': { cta: 'Reserve a table', slots: ['12:30 pm', '1:30 pm', '6:30 pm', '7:30 pm', '8:30 pm'] },
   'Beauty salons': { cta: 'Book session', slots: ['10:00 am', '11:30 am', '2:00 pm', '3:30 pm', '5:00 pm'] },
+  'Doctors & Health': { cta: 'Channel doctor', slots: ['8:30 am', '10:00 am', '11:30 am', '4:00 pm', '5:30 pm', '7:00 pm'] },
   'Vehicle services': { cta: 'Book service slot', slots: ['8:30 am', '10:00 am', '11:30 am', '2:00 pm', '3:30 pm'] },
   'Hotels': { cta: 'Book a room', slots: null },
   'Fitness': { cta: 'Book trial / session', slots: ['6:30 am', '8:00 am', '4:30 pm', '6:00 pm', '7:30 pm'] }
 };
 function getBookingConfig(category) {
-  const cfg = bookingConfigs[category];
+  const mapped = browseCategory(category);
+  const cfg = bookingConfigs[mapped];
   if (!cfg) return null;
-  return currentLang === 'si' && bookingCtaSi[category] ? { ...cfg, cta: bookingCtaSi[category] } : cfg;
+  return currentLang === 'si' && bookingCtaSi[mapped] ? { ...cfg, cta: bookingCtaSi[mapped] } : cfg;
 }
 const whatsappUrl = (b, text = '') => `https://wa.me/${esc(b.whatsapp)}?text=${encodeURIComponent(text || t('waGreeting').replace('{name}', () => b.name))}`;
 /** Opens WhatsApp with the message filled in. Nothing is sent until the visitor presses send there. */
@@ -162,8 +171,10 @@ document.addEventListener('keydown', event => {
 function renderCategories() {
   categoryGrid.innerHTML = categories.map(([key, name]) => `<button class="category-card" data-category="${name}" aria-pressed="${activeCategory === name}">${art(key)}<b>${esc(catLabel(name))}</b><small>${esc(t(key === 'more' ? 'exploreAll' : 'browsePlaces'))}</small></button>`).join('');
   $$('[data-category]').forEach(button => button.onclick = () => {
-    setCategory(activeCategory === button.dataset.category ? '' : button.dataset.category);
-    scrollTo('#businesses');
+    const picked = button.dataset.category;
+    const next = activeCategory === picked ? '' : picked;
+    setCategory(next);
+    scrollTo(picked === 'Doctors & Health' && next === 'Doctors & Health' ? '#healthSection' : '#businesses');
   });
   motionApi?.bindSpotlightCards?.($$('.category-card'));
 }
@@ -196,7 +207,7 @@ function searchedTown(query) {
 /** Samples carry a made-up distance; real listings are measured from the centre of their town. */
 const listedKm = b => b.sample ? parseFloat(b.place.split('· ')[1]) : b.coords && townCenters[b.place] ? distanceKm(townCenters[b.place], b.coords) : 9999;
 const directionsUrl = b => `https://www.google.com/maps/dir/?api=1&destination=${b.coords ? `${Number(b.coords[0])},${Number(b.coords[1])}` : encodeURIComponent(`${fullAddress(b)}, Sri Lanka`)}`;
-const photo = (business, width) => `<div class="photo ${business.img ? '' : 'photo-art'}">${art(artFor(business.category))}${business.logoUrl ? `<img class="photo-logo" loading="lazy" src="${esc(business.logoUrl)}" alt="" onerror="this.remove()">` : ''}${business.img ? `<img loading="lazy" src="https://images.unsplash.com/${esc(business.img)}?auto=format&fit=crop&w=${width}&q=78" alt="" onerror="this.remove()">` : ''}</div>`;
+const photo = (business, width) => `<div class="photo ${(business.img || business.profileImage) ? '' : 'photo-art'}">${art(artFor(business.category))}${business.profileImage ? `<img loading="lazy" src="${esc(business.profileImage)}" alt="" onerror="this.remove()">` : ''}${business.logoUrl ? `<img class="photo-logo" loading="lazy" src="${esc(business.logoUrl)}" alt="" onerror="this.remove()">` : ''}${business.img ? `<img loading="lazy" src="https://images.unsplash.com/${esc(business.img)}?auto=format&fit=crop&w=${width}&q=78" alt="" onerror="this.remove()">` : ''}</div>`;
 
 function cardActions(b) {
   const bookCfg = getBookingConfig(b.category);
@@ -647,7 +658,35 @@ function openBookingModal(id) {
   };
 }
 
-$('#bookingsBtn')?.addEventListener('click', () => openModal(t('bookingsTitle'), t('bookingsText')));
+const bookingsStoreKey = 'kohomada-bookings';
+const readBookings = () => readStore(bookingsStoreKey);
+function syncBookingsBadge() {
+  const badge = $('#bookingsCount');
+  if (!badge) return;
+  const count = readBookings().length;
+  badge.textContent = String(count);
+  badge.hidden = count === 0;
+}
+syncBookingsBadge();
+
+$('#bookingsBtn')?.addEventListener('click', () => {
+  const list = readBookings();
+  if (!list.length) {
+    openModal(t('bookingsTitle'), t('bookingsText'));
+    return;
+  }
+  const html = `<div class="bookings-modal-list">${list.map(item => `
+    <article class="booking-saved-card">
+      <div class="booking-saved-top">
+        <strong>${esc(item.doctorName)}</strong>
+        <span class="channel-ref-pill">${esc(item.ref)} · Token #${esc(item.token)}</span>
+      </div>
+      <p>${esc(item.specialty)} · ${esc(item.clinic)}, ${esc(item.town)}</p>
+      <p><b>${esc(item.date)}</b> at <b>${esc(item.slot)}</b> · Patient: ${esc(item.patientName)} (${esc(item.patientAge)} yrs)</p>
+      <p class="booking-saved-fee">Channeling fee: LKR ${Number(item.fee).toLocaleString()}</p>
+    </article>`).join('')}</div>`;
+  openModal(`${t('bookingsTitle')} (${list.length})`, 'Your confirmed doctor channeling appointments saved on this device.', html, '', 'Close');
+});
 
 /* ---------- Business Profile Sub-Page ---------- */
 const profileView = $('#profileView'), profileContainer = $('#profileContainer');
@@ -727,7 +766,11 @@ function renderProfilePage(b) {
         ['photos', `${t('tabPhotos')} (${(b.gallery || [b.img]).length})`],
         ['reviews', `${t('tabReviews')} (${totalReviews})`],
         ['offers', b.offer ? `${t('tabOffers')} (1)` : t('tabOffers')]
-      ] : [['overview', t('tabOverview')]]).map(([id, label]) => `<button role="tab" aria-selected="${activeProfileTab === id}" class="${activeProfileTab === id ? 'tab-active' : ''}" data-ptab="${id}">${label}</button>`).join('')}
+      ] : [
+        ['overview', t('tabOverview')],
+        ...(b.photos?.length ? [['photos', `${t('tabPhotos')} (${b.photos.length})`]] : []),
+        ...(b.promotions?.length ? [['offers', `${t('tabOffers')} (${b.promotions.length})`]] : []),
+      ]).map(([id, label]) => `<button role="tab" aria-selected="${activeProfileTab === id}" class="${activeProfileTab === id ? 'tab-active' : ''}" data-ptab="${id}">${label}</button>`).join('')}
     </nav>
 
     <div class="profile-body">
@@ -805,6 +848,13 @@ function renderProfileTabContent(b, allReviews) {
     </section>`;
   }
   if (activeProfileTab === 'photos') {
+    if (!b.sample && b.photos?.length) {
+      return `<section class="profile-panel">
+        <h2>Photos</h2>
+        <p>Photos shared by ${esc(b.name)}.</p>
+        <div class="photo-gallery">${b.photos.map((src, i) => `<img loading="lazy" src="${esc(src)}" alt="${esc(b.name)} photo ${i + 1}">`).join('')}</div>
+      </section>`;
+    }
     const imgs = b.gallery || [b.img];
     return `<section class="profile-panel">
       <h2>Photos</h2>
@@ -867,6 +917,20 @@ function renderProfileTabContent(b, allReviews) {
     </section>`;
   }
   if (activeProfileTab === 'offers') {
+    if (!b.sample && b.promotions?.length) {
+      return `<section class="profile-panel">
+        <h2>Offers &amp; promotions</h2>
+        <div class="public-promo-grid">${b.promotions.map(p => `<article class="public-promo-card">
+          ${p.bannerUrl ? `<img class="public-promo-banner" loading="lazy" src="${esc(p.bannerUrl)}" alt="${esc(p.title)}">` : ''}
+          <div class="public-promo-copy">
+            ${p.badge ? `<span class="dash-promo-badge">${esc(p.badge)}</span>` : ''}
+            <h3>${esc(p.title)}</h3>
+            ${p.note ? `<p>${esc(p.note)}</p>` : ''}
+            ${b.whatsapp ? `<a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b, `Hi ${b.name}, I saw your offer "${p.title}" on Kohomada.lk.`)}">${icon('whatsapp')} Claim via WhatsApp</a>` : ''}
+          </div>
+        </article>`).join('')}</div>
+      </section>`;
+    }
     return `<section class="profile-panel">
       <h2>Offers &amp; local deals</h2>
       ${b.offer
@@ -880,10 +944,19 @@ function renderProfileTabContent(b, allReviews) {
       ['rfHours', b.hours && esc(formatHours(b.hours, hoursText()))], ['rfYear', b.established && Number(b.established)],
       ['rfWebsite', b.website && `<a href="${esc(b.website)}" target="_blank" rel="noopener nofollow ugc">${esc(b.website.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>`],
     ].filter(([, value]) => value);
+    const socialEntries = b.socialLinks ? [
+      ['Facebook', b.socialLinks.facebook],
+      ['Instagram', b.socialLinks.instagram],
+      ['TikTok', b.socialLinks.tiktok],
+      ['YouTube', b.socialLinks.youtube],
+      ['Book Online', b.socialLinks.bookingUrl],
+    ].filter(([, url]) => url && /^https?:/i.test(url)) : [];
     return `<section class="profile-panel">
     <h2>${esc(b.name)}</h2>
     ${b.description ? `<p class="profile-description">${esc(b.description)}</p>` : ''}
     <dl class="profile-facts">${facts.map(([key, value]) => `<div><dt>${esc(t(key))}</dt><dd style="font-size:15px">${value}</dd></div>`).join('')}</dl>
+    ${socialEntries.length ? `<h3 style="font-size:15px;margin-top:18px">Social Media &amp; Links</h3>
+    <div class="social-link-pills">${socialEntries.map(([label, url]) => `<a class="btn btn-soft" href="${esc(url)}" target="_blank" rel="noopener nofollow ugc">${esc(label)}</a>`).join('')}</div>` : ''}
     ${b.payments?.length ? `<h3 style="font-size:15px;margin-top:18px">${esc(t('rfPayments'))}</h3>
     <div class="payment-pills">${b.payments.map(name => `<span>${esc(t(`pay:${name}`))}</span>`).join('')}</div>` : ''}
     <p style="margin-top:16px">${esc(t('ownerSubmitted'))}</p>
@@ -906,6 +979,376 @@ function renderProfileTabContent(b, allReviews) {
 /* ---------- Pages and navigation ---------- */
 const customerHome = $('#home'), menuBtn = $('#menuBtn'), mainNav = $('#mainNav');
 const views = { home: customerHome, profile: profileView, register: $('#registerView'), login: $('#loginView'), dashboard: $('#dashboardView') };
+
+/* ---------- Health Sector · Doctor Channeling ---------- */
+let activeSpecialty = '', healthQuery = '';
+const healthPillsEl = $('#healthSpecialtyPills'), doctorsGridEl = $('#doctorsGrid'), healthSearchInput = $('#healthSearchInput'), healthCountEl = $('#healthResultCount');
+
+function doctorMatchesSearch(doc, q) {
+  if (!q) return true;
+  const haystack = `${doc.name} ${doc.qualifications} ${doc.specialty} ${doc.treats} ${doc.clinic} ${doc.town} ${doc.sessions}`.toLowerCase();
+  return q.split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
+}
+
+function openChannelDoctorModal(doc) {
+  openModal(`Channel ${doc.name}`, `${doc.specialty} · ${doc.clinic}, ${doc.town} · LKR ${doc.fee.toLocaleString()}`);
+  $('#modalOk').hidden = true;
+  $('#modalExtra').innerHTML = `<form id="channelDoctorForm" class="registration-form" novalidate>
+    <div class="booking-row-2">
+      <label>Appointment Date *<input type="date" name="date" required min="${todayIso(0)}" value="${todayIso(0)}"></label>
+      <label>Patient Age *<input type="number" name="age" required min="0" max="120" placeholder="e.g. 32"></label>
+    </div>
+    <div>
+      <small style="display:block;margin-bottom:6px;font-weight:600;color:var(--ink)">Preferred Session Time Slot *</small>
+      <div class="slot-picker" role="group" aria-label="Preferred Session Time Slot">
+        ${doc.slots.map((slot, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-doc-slot="${esc(slot)}">${esc(slot)}</button>`).join('')}
+      </div>
+    </div>
+    <label>Patient Full Name *<input type="text" name="patientName" required maxlength="80" placeholder="e.g. Nimal Perera"></label>
+    <label>Phone / WhatsApp *<input type="tel" name="phone" required maxlength="20" placeholder="e.g. 077 456 7890"></label>
+    <label>Symptoms / Notes (Optional)<textarea name="symptoms" rows="2" maxlength="240" placeholder="e.g. Mild fever for 2 days, headache"></textarea></label>
+    <p class="form-inline-error" id="channelFormError" hidden></p>
+    <button class="btn btn-purple" type="submit">${icon('calendar')} Confirm Channeling (LKR ${doc.fee.toLocaleString()})</button>
+  </form>`;
+
+  const form = $('#channelDoctorForm');
+  const errEl = $('#channelFormError');
+  let selectedSlot = doc.slots[0];
+  $$('[data-doc-slot]', form).forEach(btn => btn.onclick = () => {
+    selectedSlot = btn.dataset.docSlot;
+    $$('[data-doc-slot]', form).forEach(el => el.classList.toggle('active', el.dataset.docSlot === selectedSlot));
+  });
+
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const date = String(data.get('date') || '').trim();
+    const patientName = String(data.get('patientName') || '').trim();
+    const age = String(data.get('age') || '').trim();
+    const phone = String(data.get('phone') || '').trim();
+    const symptoms = String(data.get('symptoms') || '').trim();
+    const digits = phone.replace(/\D/g, '');
+    if (!date || !selectedSlot || patientName.length < 2 || !age || Number(age) < 0 || Number(age) > 120 || digits.length < 9) {
+      errEl.textContent = 'Please fill in all required fields with a valid phone number and age.';
+      errEl.hidden = false;
+      return;
+    }
+    const ref = `CH-${Date.now().toString(36).toUpperCase().slice(-5)}${Math.floor(10 + Math.random() * 89)}`;
+    const token = String(Math.floor(4 + Math.random() * 21)).padStart(2, '0');
+    const booking = {
+      ref,
+      token,
+      doctorId: doc.id,
+      doctorName: doc.name,
+      specialty: doc.specialty,
+      clinic: doc.clinic,
+      town: doc.town,
+      date,
+      slot: selectedSlot,
+      patientName,
+      patientAge: age,
+      phone,
+      symptoms,
+      fee: doc.fee,
+      createdAt: new Date().toISOString(),
+    };
+    writeStore(bookingsStoreKey, [booking, ...readBookings()]);
+    syncBookingsBadge();
+
+    openModal(
+      'Channeling Confirmed',
+      `Your appointment with ${doc.name} has been reserved and saved to your Bookings.`,
+      `<div class="channel-confirm-card">
+        <div class="channel-confirm-badges">
+          <span class="channel-ref-pill">Ref: ${esc(ref)}</span>
+          <span class="channel-token-pill">Token #${esc(token)}</span>
+        </div>
+        <dl class="detail-list">
+          <div><dt>Doctor</dt><dd>${esc(doc.name)} (${esc(doc.specialty)})</dd></div>
+          <div><dt>Clinic</dt><dd>${esc(doc.clinic)}, ${esc(doc.town)}</dd></div>
+          <div><dt>Date &amp; Time</dt><dd>${esc(date)} · ${esc(selectedSlot)}</dd></div>
+          <div><dt>Patient</dt><dd>${esc(patientName)} (${esc(age)} yrs)</dd></div>
+          <div><dt>Phone / WhatsApp</dt><dd>${esc(phone)}</dd></div>
+          ${symptoms ? `<div><dt>Symptoms</dt><dd>${esc(symptoms)}</dd></div>` : ''}
+          <div><dt>Channeling Fee</dt><dd><strong>LKR ${doc.fee.toLocaleString()}</strong></dd></div>
+        </dl>
+      </div>`,
+      '',
+      'Done'
+    );
+    toast(`Channeling confirmed · ${ref} (Token #${token})`);
+  };
+}
+
+function renderHealthSection() {
+  if (!healthPillsEl || !doctorsGridEl) return;
+  const q = healthQuery.trim().toLowerCase();
+  const searchedDocs = sampleDoctors.filter(doc => doctorMatchesSearch(doc, q));
+  const counts = Object.fromEntries(DOCTOR_SPECIALTIES.map(spec => [spec, searchedDocs.filter(doc => doc.specialty === spec).length]));
+
+  healthPillsEl.innerHTML = [
+    ['', 'All Specialties', searchedDocs.length],
+    ...DOCTOR_SPECIALTIES.map(spec => [spec, spec, counts[spec] || 0]),
+  ].map(([value, label, count]) => `
+    <button type="button" class="filter-pill-btn${activeSpecialty === value ? ' active' : ''}" aria-pressed="${activeSpecialty === value}" data-specialty="${esc(value)}">
+      <span>${esc(label)}</span><b>${count}</b>
+    </button>`).join('');
+
+  $$('[data-specialty]', healthPillsEl).forEach(btn => btn.onclick = () => {
+    activeSpecialty = btn.dataset.specialty;
+    renderHealthSection();
+  });
+
+  const visible = activeSpecialty ? searchedDocs.filter(doc => doc.specialty === activeSpecialty) : searchedDocs;
+  if (healthCountEl) healthCountEl.textContent = `${visible.length} ${visible.length === 1 ? 'doctor' : 'doctors'} available`;
+
+  if (!visible.length) {
+    doctorsGridEl.innerHTML = `<div class="no-results module-empty">${art('doctor')}<h3>No doctors match your search</h3><p>Try searching a common symptom like fever, skin, heart, or tooth, or switch back to all specialties.</p><button type="button" class="btn btn-purple" id="resetHealthFilters">Show all doctors</button></div>`;
+    $('#resetHealthFilters')?.addEventListener('click', () => {
+      activeSpecialty = '';
+      healthQuery = '';
+      if (healthSearchInput) healthSearchInput.value = '';
+      renderHealthSection();
+    });
+    return;
+  }
+
+  doctorsGridEl.innerHTML = visible.map(doc => `
+    <article class="doctor-card">
+      <div class="doctor-card-top">
+        <span class="specialty-pill">${esc(doc.specialty)}</span>
+        <span class="doctor-rating">${icon('star')}<b>${esc(doc.rating)}</b> <small>(${Number(doc.reviews)})</small></span>
+      </div>
+      <h3>${esc(doc.name)}</h3>
+      <p class="doctor-qual">${esc(doc.qualifications)}</p>
+      <div class="doctor-treats">
+        <small>Treats</small>
+        <p>${esc(doc.treats)}</p>
+      </div>
+      <div class="doctor-meta-list">
+        <p>${icon('pin')} <span><b>${esc(doc.clinic)}</b> · ${esc(doc.town)}</span></p>
+        <p>${icon('clock')} <span>${esc(doc.sessions)}</span></p>
+      </div>
+      <div class="doctor-card-foot">
+        <div class="doctor-fee"><small>Channeling fee</small><strong>LKR ${doc.fee.toLocaleString()}</strong></div>
+        <button type="button" class="btn btn-purple" data-channel-doc="${esc(doc.id)}">${icon('calendar')} Channel Doctor</button>
+      </div>
+    </article>`).join('');
+
+  $$('[data-channel-doc]', doctorsGridEl).forEach(btn => btn.onclick = () => {
+    const doc = sampleDoctors.find(item => item.id === btn.dataset.channelDoc);
+    if (doc) openChannelDoctorModal(doc);
+  });
+}
+
+healthSearchInput?.addEventListener('input', event => {
+  healthQuery = event.target.value;
+  renderHealthSection();
+});
+renderHealthSection();
+
+/* ---------- We're Hiring · Local Job Vacancies ---------- */
+const postedJobsKey = 'kohomada-posted-jobs';
+const appliedJobsKey = 'kohomada-job-applications';
+let activeJobCategory = '', hiringQuery = '';
+const hiringPillsEl = $('#hiringCategoryPills'), jobsGridEl = $('#jobsGrid'), hiringSearchInput = $('#hiringSearchInput'), hiringCountEl = $('#hiringResultCount');
+
+const getAllJobs = () => [...readStore(postedJobsKey), ...sampleJobs];
+const getAppliedIds = () => new Set(readStore(appliedJobsKey).map(item => item.jobId));
+
+function jobMatchesSearch(job, q) {
+  if (!q) return true;
+  const haystack = `${job.title} ${job.company} ${job.town} ${job.category} ${job.type} ${job.description}`.toLowerCase();
+  return q.split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
+}
+
+function openApplyJobModal(job) {
+  openModal(`Apply · ${job.title}`, `${job.company} · ${job.town} · ${job.salary}`);
+  $('#modalOk').hidden = true;
+  $('#modalExtra').innerHTML = `<form id="jobApplyForm" class="registration-form" novalidate>
+    <label>Full Name *<input type="text" name="fullName" required maxlength="80" placeholder="e.g. Kasun Perera"></label>
+    <div class="booking-row-2">
+      <label>Phone / WhatsApp *<input type="tel" name="phone" required maxlength="20" placeholder="e.g. 077 123 4567"></label>
+      <label>Email (Optional)<input type="email" name="email" maxlength="120" placeholder="you@email.com"></label>
+    </div>
+    <label>Experience / Cover Note *<textarea name="note" rows="3" required maxlength="400" placeholder="Briefly describe your relevant experience and availability..."></textarea></label>
+    <label>Upload CV (Optional · PDF / DOC)<input type="file" name="cv" accept=".pdf,.doc,.docx"></label>
+    <p class="form-inline-error" id="applyFormError" hidden></p>
+    <button class="btn btn-purple" type="submit">${icon('check')} Submit Application</button>
+  </form>`;
+
+  const form = $('#jobApplyForm');
+  const errEl = $('#applyFormError');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const fullName = String(data.get('fullName') || '').trim();
+    const phone = String(data.get('phone') || '').trim();
+    const email = String(data.get('email') || '').trim();
+    const note = String(data.get('note') || '').trim();
+    const cvFile = form.elements.cv?.files?.[0];
+    const digits = phone.replace(/\D/g, '');
+    if (fullName.length < 2 || digits.length < 9 || note.length < 5) {
+      errEl.textContent = 'Please enter your full name, a valid phone/WhatsApp number, and a short experience note.';
+      errEl.hidden = false;
+      return;
+    }
+    const application = {
+      jobId: job.id,
+      jobTitle: job.title,
+      company: job.company,
+      fullName,
+      phone,
+      email,
+      note,
+      cvName: cvFile ? cvFile.name : '',
+      appliedAt: new Date().toISOString(),
+    };
+    const existing = readStore(appliedJobsKey).filter(item => item.jobId !== job.id);
+    writeStore(appliedJobsKey, [application, ...existing]);
+    closeModal();
+    renderHiringSection();
+    toast(`Application submitted for ${job.title}`);
+  };
+}
+
+function openPostJobModal() {
+  openModal('Post a Job · Free Listing', 'Publish a local job vacancy for free on Kohomada.lk. Your listing appears immediately.');
+  $('#modalOk').hidden = true;
+  $('#modalExtra').innerHTML = `<form id="postJobForm" class="registration-form" novalidate>
+    <label>Job Title *<input type="text" name="title" required maxlength="80" placeholder="e.g. Junior Hair Stylist"></label>
+    <label>Business Name *<input type="text" name="company" required maxlength="80" placeholder="e.g. Salon Zage"></label>
+    <div class="booking-row-2">
+      <label>Category *<select name="category" required>
+        ${JOB_CATEGORIES.map(cat => `<option value="${esc(cat)}">${esc(cat)}</option>`).join('')}
+      </select></label>
+      <label>Job Type *<select name="type" required>
+        <option value="Full-Time">Full-Time</option>
+        <option value="Part-Time">Part-Time</option>
+        <option value="Internship">Internship</option>
+      </select></label>
+    </div>
+    <div class="booking-row-2">
+      <label>Town / District *<input type="text" name="town" required maxlength="60" placeholder="e.g. Weliweriya, Gampaha"></label>
+      <label>Salary Range (LKR) *<input type="text" name="salary" required maxlength="60" placeholder="e.g. LKR 55,000 – 75,000 / mo"></label>
+    </div>
+    <label>Contact Phone / WhatsApp *<input type="tel" name="phone" required maxlength="20" placeholder="e.g. 074 357 3333"></label>
+    <label>Short Description *<textarea name="description" rows="3" required maxlength="260" placeholder="Describe the role, shift hours, and key skills needed..."></textarea></label>
+    <p class="form-inline-error" id="postJobError" hidden></p>
+    <button class="btn btn-purple" type="submit">${icon('briefcase')} Publish Free Job Listing</button>
+  </form>`;
+
+  const form = $('#postJobForm');
+  const errEl = $('#postJobError');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const title = String(data.get('title') || '').trim();
+    const company = String(data.get('company') || '').trim();
+    const category = String(data.get('category') || '').trim();
+    const type = String(data.get('type') || '').trim();
+    const town = String(data.get('town') || '').trim();
+    const salary = String(data.get('salary') || '').trim();
+    const phone = String(data.get('phone') || '').trim();
+    const description = String(data.get('description') || '').trim();
+    const digits = phone.replace(/\D/g, '');
+    if (title.length < 3 || company.length < 2 || !JOB_CATEGORIES.includes(category) || town.length < 2 || salary.length < 3 || digits.length < 9 || description.length < 10) {
+      errEl.textContent = 'Please complete all required fields with a valid phone number and description.';
+      errEl.hidden = false;
+      return;
+    }
+    const newJob = {
+      id: `job-local-${Date.now().toString(36)}`,
+      title,
+      company,
+      category,
+      type,
+      town,
+      salary: /lkr|rs/i.test(salary) ? salary : `LKR ${salary}`,
+      phone,
+      description,
+      posted: 'Just now',
+    };
+    writeStore(postedJobsKey, [newJob, ...readStore(postedJobsKey)]);
+    activeJobCategory = '';
+    hiringQuery = '';
+    if (hiringSearchInput) hiringSearchInput.value = '';
+    closeModal();
+    renderHiringSection();
+    toast(`Job published: ${title}`);
+  };
+}
+
+function renderHiringSection() {
+  if (!hiringPillsEl || !jobsGridEl) return;
+  const allJobs = getAllJobs();
+  const applied = getAppliedIds();
+  const q = hiringQuery.trim().toLowerCase();
+  const searchedJobs = allJobs.filter(job => jobMatchesSearch(job, q));
+  const counts = Object.fromEntries(JOB_CATEGORIES.map(cat => [cat, searchedJobs.filter(job => job.category === cat).length]));
+
+  hiringPillsEl.innerHTML = [
+    ['', 'All Categories', searchedJobs.length],
+    ...JOB_CATEGORIES.map(cat => [cat, cat, counts[cat] || 0]),
+  ].map(([value, label, count]) => `
+    <button type="button" class="filter-pill-btn${activeJobCategory === value ? ' active' : ''}" aria-pressed="${activeJobCategory === value}" data-job-cat="${esc(value)}">
+      <span>${esc(label)}</span><b>${count}</b>
+    </button>`).join('');
+
+  $$('[data-job-cat]', hiringPillsEl).forEach(btn => btn.onclick = () => {
+    activeJobCategory = btn.dataset.jobCat;
+    renderHiringSection();
+  });
+
+  const visible = activeJobCategory ? searchedJobs.filter(job => job.category === activeJobCategory) : searchedJobs;
+  if (hiringCountEl) hiringCountEl.textContent = `${visible.length} ${visible.length === 1 ? 'vacancy' : 'vacancies'} available`;
+
+  if (!visible.length) {
+    jobsGridEl.innerHTML = `<div class="no-results module-empty">${art('more')}<h3>No job vacancies match your filter</h3><p>Try another category or clear your search to see open local positions.</p><button type="button" class="btn btn-purple" id="resetJobFilters">Show all vacancies</button></div>`;
+    $('#resetJobFilters')?.addEventListener('click', () => {
+      activeJobCategory = '';
+      hiringQuery = '';
+      if (hiringSearchInput) hiringSearchInput.value = '';
+      renderHiringSection();
+    });
+    return;
+  }
+
+  jobsGridEl.innerHTML = visible.map(job => {
+    const isApplied = applied.has(job.id);
+    return `<article class="job-card">
+      <div class="job-card-head">
+        <span class="job-cat-badge">${esc(job.category)}</span>
+        <span class="job-type-badge job-type-${esc(job.type.toLowerCase().replace(/[^a-z]/g, ''))}">${esc(job.type)}</span>
+      </div>
+      <h3>${esc(job.title)}</h3>
+      <p class="job-company">${icon('store')} ${esc(job.company)}</p>
+      <p class="job-summary">${esc(job.description)}</p>
+      <div class="job-meta-row">
+        <span>${icon('pin')} ${esc(job.town)}</span>
+        <span>${icon('clock')} ${esc(job.posted)}</span>
+      </div>
+      <div class="job-foot">
+        <strong class="job-salary">${esc(job.salary)}</strong>
+        ${isApplied
+          ? `<span class="applied-badge">Applied &#10003;</span>`
+          : `<button type="button" class="btn btn-purple" data-apply-job="${esc(job.id)}">Apply Now</button>`}
+      </div>
+    </article>`;
+  }).join('');
+
+  $$('[data-apply-job]', jobsGridEl).forEach(btn => btn.onclick = () => {
+    const job = getAllJobs().find(item => item.id === btn.dataset.applyJob);
+    if (job) openApplyJobModal(job);
+  });
+}
+
+hiringSearchInput?.addEventListener('input', event => {
+  hiringQuery = event.target.value;
+  renderHiringSection();
+});
+$('#postJobBtn')?.addEventListener('click', openPostJobModal);
+renderHiringSection();
 let savedScroll = 0;
 const siteHeader = $('.site-header');
 function syncHeaderBackdrop() {
@@ -933,9 +1376,12 @@ const owner = initOwner({
   $, $$, esc, t, catLabel, hoursText, toast, openModal, showView,
   showHome: showCustomer,
   chosenTown: () => townSelect.value,
-  /** The owner's listing may have been approved after this page loaded, so it is added when missing. */
+  /** Syncs the owner's latest saved listing (including photos, social links & promotions) before opening it. */
   openListing(record) {
-    if (!findBusiness(record.id)) { businesses.unshift(toListing(record)); renderBusinesses(); }
+    const listing = toListing(record);
+    const idx = businesses.findIndex(b => b.id === record.id);
+    if (idx >= 0) businesses[idx] = listing; else businesses.unshift(listing);
+    renderBusinesses();
     openProfile(record.id);
   },
 });
@@ -1170,6 +1616,8 @@ function applyLanguage(lang, announce = false) {
     const currentBiz = findBusiness(activeProfileId);
     if (currentBiz) renderProfilePage(currentBiz);
   }
+  renderHealthSection();
+  renderHiringSection();
   if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
 }
 

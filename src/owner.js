@@ -7,7 +7,10 @@ import { formatPhone } from '../lib/phone';
 // Only remembers which page to open first ("registered" or "signed-in"). Access is always decided by the server.
 const hintKey = 'kohomada-owner';
 const ERROR_KEYS = {
-  name: 'errName', category: 'errCategory', businessType: 'errType', brNumber: 'errBr', yearEstablished: 'errYear',
+  name: 'errName', category: 'errCategory', healthProviderType: 'errHealthProvider', slmcNumber: 'errSlmc',
+  doctorSpecialty: 'errSpecialty', doctorQualifications: 'errQualifications', channelingFee: 'errChannelingFee',
+  doctorTreats: 'errTreats', doctorHospital: 'errHospital',
+  businessType: 'errType', brNumber: 'errBr', yearEstablished: 'errYear',
   hours: 'errHours', payments: 'errPayments', description: 'errDescription', logo: 'errLogo', ownerName: 'errOwner', email: 'errEmail',
   password: 'errPassword', phone: 'regPhoneError', district: 'errDistrict', town: 'errTown', address: 'regAddressError', website: 'errWebsite',
 };
@@ -105,6 +108,27 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
 
   const syncCount = () => { $('#descriptionCount').textContent = `${form.elements.description.value.length} / ${DESCRIPTION_MAX}`; };
 
+  const healthWrap = $('#healthProviderWrap'), doctorWrap = $('#doctorDetailsWrap');
+  const doctorFieldNames = ['slmcNumber', 'doctorSpecialty', 'doctorQualifications', 'channelingFee', 'doctorTreats', 'doctorHospital'];
+  function syncHealthFields() {
+    const isHealth = form.elements.category.value === 'Doctors & Health';
+    if (healthWrap) healthWrap.hidden = !isHealth;
+    if (!isHealth) {
+      form.elements.healthProviderType.value = '';
+      showFieldError('healthProviderType', false);
+    }
+    const isDoctor = isHealth && form.elements.healthProviderType.value === 'Doctor / Medical Practitioner';
+    if (doctorWrap) doctorWrap.hidden = !isDoctor;
+    if (!isDoctor) {
+      doctorFieldNames.forEach(name => {
+        form.elements[name].value = '';
+        showFieldError(name, false);
+      });
+    }
+  }
+  form.elements.category.addEventListener('change', () => { showFieldError('category', false); syncHealthFields(); });
+  form.elements.healthProviderType.addEventListener('change', () => { showFieldError('healthProviderType', false); syncHealthFields(); });
+
   function setLogo(file) {
     URL.revokeObjectURL(previewUrl);
     logo = file;
@@ -168,8 +192,17 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
 
   function readValues() {
     const text = name => form.elements[name].value;
+    const isHealth = text('category') === 'Doctors & Health';
+    const isDoctor = isHealth && text('healthProviderType') === 'Doctor / Medical Practitioner';
     return {
       ...Object.fromEntries(['name', 'category', 'businessType', 'brNumber', 'yearEstablished', 'description', 'ownerName', 'email', 'password', 'phone', 'district', 'town', 'address', 'website'].map(name => [name, text(name)])),
+      healthProviderType: isHealth ? text('healthProviderType') : '',
+      slmcNumber: isDoctor ? text('slmcNumber') : '',
+      doctorSpecialty: isDoctor ? text('doctorSpecialty') : '',
+      doctorQualifications: isDoctor ? text('doctorQualifications') : '',
+      channelingFee: isDoctor ? text('channelingFee') : '',
+      doctorTreats: isDoctor ? text('doctorTreats') : '',
+      doctorHospital: isDoctor ? text('doctorHospital') : '',
       hours: readHours(),
       payments: $$('[name=payments]:checked', form).map(input => input.value),
     };
@@ -243,6 +276,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     $$('[data-day]', form).forEach(day => day.setAttribute('aria-pressed', String(day.dataset.day !== 'sun')));
     syncCount();
     syncHours();
+    syncHealthFields();
     showStep(1, false);
     form.hidden = true;
     done.hidden = false;
@@ -310,6 +344,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
       business = body.business;
       saveHint('signed-in');
       renderDashboard();
+      setDashTab(activeDashTab);
       showView('dashboard');
     } else if (status === 401) {
       business = null;
@@ -342,7 +377,11 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
   }
 
   const details = b => [
-    ['rfName', b.name], ['rfCategory', catLabel(b.category)], ['rfHours', b.hours && formatHours(b.hours, hoursText())],
+    ['rfName', b.name], ['rfCategory', catLabel(b.category)],
+    ['rfHealthProvider', b.healthProviderType], ['rfSpecialty', b.doctorSpecialty],
+    ['rfQualifications', b.doctorQualifications], ['rfChannelingFee', b.channelingFee && `LKR ${Number(b.channelingFee).toLocaleString()}`],
+    ['rfTreats', b.doctorTreats], ['rfHospital', b.doctorHospital],
+    ['rfHours', b.hours && formatHours(b.hours, hoursText())],
     ['rfPhone', formatPhone(b.phone)], ['rfAddress', b.address], ['rfTown', b.town],
     ['rfPayments', b.payments.map(name => t(`pay:${name}`)).join(', ')], ['rfYear', b.yearEstablished],
     ['rfWebsite', b.website], ['rfDescription', b.description],
@@ -365,19 +404,206 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     if (!business) return;
     const b = business, initials = b.name.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
     $('#dashBizHeading').textContent = $('#dashBizName').textContent = b.name;
-    $('#dashBizLogo').innerHTML = b.logoUrl ? `<img src="${esc(b.logoUrl)}" alt="">` : esc(initials);
+    const avatarSrc = b.profileImage || b.logoUrl;
+    $('#dashBizLogo').innerHTML = avatarSrc ? `<img src="${esc(avatarSrc)}" alt="">` : esc(initials);
     $('#dashBizLoc').textContent = [b.town, DISTRICT_OF[b.town]].filter(Boolean).join(', ');
-    const parts = [b.description, b.hours, b.payments.length, b.yearEstablished, b.website, b.logoUrl];
+    const hasSocial = Boolean(b.socialLinks && Object.values(b.socialLinks).some(Boolean));
+    const parts = [b.description, b.hours, b.payments.length, b.yearEstablished, b.website || hasSocial, avatarSrc, b.photos?.length, b.promotions?.length];
     const complete = Math.round(parts.filter(Boolean).length / parts.length * 100);
     $('#dashCompTitle').textContent = t('dashComplete').replace('{percent}', complete);
     $('#dashCompBar').style.width = `${complete}%`;
     renderTasks();
+    renderProfileEditor();
+    renderPromoEditor();
   }
+
+  /** Resizes an uploaded image into a compact WebP/JPEG data URL for fast persistence. */
+  function compressImage(file, maxWidth = 960, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      if (!LOGO_TYPES.includes(file.type) || file.size > 6 * 1024 * 1024) {
+        reject(new Error('Use a PNG, JPG, or WebP image under 6 MB.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the selected image.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / Math.max(img.width, img.height, 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function saveOwnerMedia(patch, successMsg) {
+    if (!business) return false;
+    const { status, body } = await send('/api/owner/business', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }, 60);
+    if (status === 200 && body.business) {
+      business = body.business;
+      renderDashboard();
+      toast(successMsg);
+      return true;
+    }
+    toast(body.error?.message || 'Could not save changes. Please check your inputs and try again.');
+    return false;
+  }
+
+  const profileImgPreview = $('#dashProfileImgPreview'), profileImgInput = $('#dashProfileImgInput'), profileImgRemove = $('#dashProfileImgRemove');
+  const socialForm = $('#dashSocialForm'), galleryInput = $('#dashGalleryInput'), galleryGrid = $('#dashGalleryGrid');
+  const promoForm = $('#dashPromoForm'), promoBannerInput = $('#dashPromoBannerInput'), promoBannerPreview = $('#dashPromoBannerPreview'), promoBannerClear = $('#dashPromoBannerClear'), promoList = $('#dashPromoList');
+  let pendingPromoBanner = null;
+
+  function renderProfileEditor() {
+    if (!business) return;
+    if (profileImgPreview) {
+      profileImgPreview.innerHTML = business.profileImage
+        ? `<img src="${esc(business.profileImage)}" alt="${esc(business.name)} profile image">`
+        : '<span>No image</span>';
+      if (profileImgRemove) profileImgRemove.hidden = !business.profileImage;
+    }
+    if (socialForm) {
+      const s = business.socialLinks || {};
+      ['facebook', 'instagram', 'tiktok', 'youtube', 'bookingUrl'].forEach(key => {
+        if (socialForm.elements[key]) socialForm.elements[key].value = s[key] || '';
+      });
+    }
+    if (galleryGrid) {
+      const photos = business.photos || [];
+      galleryGrid.innerHTML = photos.length
+        ? photos.map((src, idx) => `<div class="dash-gallery-item"><img src="${esc(src)}" alt="Business photo ${idx + 1}"><button type="button" class="dash-remove-chip" data-remove-photo="${idx}" aria-label="Remove photo">&times;</button></div>`).join('')
+        : '<p class="dash-empty-note">No photos added yet. Upload photos to enable the Photos tab on your public profile.</p>';
+      $$('[data-remove-photo]', galleryGrid).forEach(btn => btn.onclick = async () => {
+        const idx = Number(btn.dataset.removePhoto);
+        const next = (business.photos || []).filter((_, i) => i !== idx);
+        await saveOwnerMedia({ photos: next }, 'Photo removed');
+      });
+    }
+  }
+
+  function renderPromoEditor() {
+    if (!business || !promoList) return;
+    const promos = business.promotions || [];
+    promoList.innerHTML = promos.length
+      ? promos.map(p => `<article class="dash-promo-card">
+          ${p.bannerUrl ? `<img class="dash-promo-thumb" src="${esc(p.bannerUrl)}" alt="${esc(p.title)}">` : ''}
+          <div class="dash-promo-body">
+            <div class="dash-promo-top">
+              <strong>${esc(p.title)}</strong>
+              ${p.badge ? `<span class="dash-promo-badge">${esc(p.badge)}</span>` : ''}
+            </div>
+            ${p.note ? `<p>${esc(p.note)}</p>` : ''}
+          </div>
+          <button type="button" class="btn btn-white dash-promo-del" data-remove-promo="${esc(p.id)}">Remove</button>
+        </article>`).join('')
+      : '<p class="dash-empty-note">No promotion banners yet. Add your first offer above to display it on your public profile.</p>';
+    $$('[data-remove-promo]', promoList).forEach(btn => btn.onclick = async () => {
+      const next = (business.promotions || []).filter(item => item.id !== btn.dataset.removePromo);
+      await saveOwnerMedia({ promotions: next }, 'Promotion removed');
+    });
+  }
+
+  $('#dashProfileImgChoose')?.addEventListener('click', () => profileImgInput?.click());
+  profileImgInput?.addEventListener('change', async () => {
+    const file = profileImgInput.files?.[0];
+    profileImgInput.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImage(file, 960, 0.82);
+      await saveOwnerMedia({ profileImage: dataUrl }, 'Profile image updated');
+    } catch (error) {
+      toast(error.message || 'Could not upload image');
+    }
+  });
+  profileImgRemove?.addEventListener('click', async () => {
+    await saveOwnerMedia({ profileImage: null }, 'Profile image removed');
+  });
+
+  socialForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const data = new FormData(socialForm);
+    const socialLinks = {
+      facebook: String(data.get('facebook') || '').trim() || null,
+      instagram: String(data.get('instagram') || '').trim() || null,
+      tiktok: String(data.get('tiktok') || '').trim() || null,
+      youtube: String(data.get('youtube') || '').trim() || null,
+      bookingUrl: String(data.get('bookingUrl') || '').trim() || null,
+    };
+    await saveOwnerMedia({ socialLinks }, 'Social media links saved');
+  });
+
+  $('#dashGalleryAdd')?.addEventListener('click', () => galleryInput?.click());
+  galleryInput?.addEventListener('change', async () => {
+    const files = [...(galleryInput.files || [])];
+    galleryInput.value = '';
+    if (!files.length || !business) return;
+    const current = business.photos || [];
+    const remaining = Math.max(0, 8 - current.length);
+    if (!remaining) { toast('You can upload up to 8 photos.'); return; }
+    try {
+      const encoded = await Promise.all(files.slice(0, remaining).map(file => compressImage(file, 900, 0.78)));
+      await saveOwnerMedia({ photos: [...current, ...encoded] }, `${encoded.length} photo(s) added`);
+    } catch (error) {
+      toast(error.message || 'Could not upload photos');
+    }
+  });
+
+  $('#dashPromoBannerChoose')?.addEventListener('click', () => promoBannerInput?.click());
+  promoBannerInput?.addEventListener('change', async () => {
+    const file = promoBannerInput.files?.[0];
+    promoBannerInput.value = '';
+    if (!file) return;
+    try {
+      pendingPromoBanner = await compressImage(file, 960, 0.8);
+      if (promoBannerPreview) promoBannerPreview.innerHTML = `<img src="${esc(pendingPromoBanner)}" alt="Promotion banner preview">`;
+      if (promoBannerClear) promoBannerClear.hidden = false;
+    } catch (error) {
+      toast(error.message || 'Could not load banner image');
+    }
+  });
+  promoBannerClear?.addEventListener('click', () => {
+    pendingPromoBanner = null;
+    if (promoBannerPreview) promoBannerPreview.innerHTML = '<span>No banner selected</span>';
+    promoBannerClear.hidden = true;
+  });
+
+  promoForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!business) return;
+    const current = business.promotions || [];
+    if (current.length >= 6) { toast('You can add up to 6 active promotions.'); return; }
+    const data = new FormData(promoForm);
+    const title = String(data.get('title') || '').trim();
+    const badge = String(data.get('badge') || '').trim() || null;
+    const note = String(data.get('note') || '').trim() || null;
+    if (title.length < 2) { toast('Enter a promotion title.'); return; }
+    const promo = { id: `promo-${Date.now().toString(36)}`, title, badge, note, bannerUrl: pendingPromoBanner };
+    const ok = await saveOwnerMedia({ promotions: [promo, ...current] }, 'Promotion banner added');
+    if (ok) {
+      promoForm.reset();
+      pendingPromoBanner = null;
+      if (promoBannerPreview) promoBannerPreview.innerHTML = '<span>No banner selected</span>';
+      if (promoBannerClear) promoBannerClear.hidden = true;
+    }
+  });
+
   const showDetails = () => openModal(business.name, t('ownerSubmitted'),
     `<dl class="detail-list">${details(business).filter(([, value]) => value).map(([key, value]) => `<div><dt>${esc(t(key))}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`, '', t('ok'));
 
   $('#completeProfile').onclick = showDetails;
   $('#openPublicProfile').onclick = () => openListing(business);
+  $('#dashViewPublicFromProfile')?.addEventListener('click', () => openListing(business));
   $('#refreshTips').onclick = openDashboard;
   $('#reviewsAction').onclick = () => openModal(t('dashReviewsTitle'), t('reviewsClosed'), '', '', t('ok'));
   $('#ownerSignOut').onclick = async () => {
@@ -388,14 +614,31 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     showHome();
     toast(t('signedOut'));
   };
+  let activeDashTab = 'overview';
+  function setDashTab(tab) {
+    activeDashTab = tab || 'overview';
+    $$('.dash-nav a').forEach(link => {
+      const linkTab = (link.getAttribute('href') || '').replace(/^#dash-/, '');
+      link.classList.toggle('dash-active', linkTab === activeDashTab);
+    });
+    $$('#dash-overview [data-dash-tabs]').forEach(panel => {
+      const tabs = (panel.dataset.dashTabs || '').split(/\s+/).filter(Boolean);
+      panel.hidden = !tabs.includes(activeDashTab);
+    });
+    $$('#dash-overview .dash-panels').forEach(row => {
+      const visibleCount = [...row.children].filter(child => !child.hidden).length;
+      row.hidden = visibleCount === 0;
+      row.classList.toggle('dash-panels-single', visibleCount === 1);
+    });
+  }
+
   $$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
     event.preventDefault();
-    const target = link.getAttribute('href');
-    if (target === '#dash-profile') { showDetails(); return; }
-    $$('.dash-nav a').forEach(item => item.classList.toggle('dash-active', item === link));
-    if (target === '#dash-overview') window.scrollTo({ top: 0, behavior: 'smooth' });
-    else $(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const tab = (link.getAttribute('href') || '').replace(/^#dash-/, '');
+    setDashTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
+  setDashTab('overview');
 
   $$('[data-open-dashboard]').forEach(button => button.onclick = openDashboard);
   $$('[data-open-login]').forEach(button => button.onclick = () => openLogin());
@@ -404,6 +647,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
   syncLoginButtons();
   suggestTown();
   syncHours();
+  syncHealthFields();
 
   return {
     openRegister,

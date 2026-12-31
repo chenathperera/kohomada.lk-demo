@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { REGISTRATION_CATEGORIES } from '@/config/categories';
 import { DISTRICT_OF } from '@/config/locations';
-import { BUSINESS_TYPES, DESCRIPTION_MAX, PASSWORD_MIN, PAYMENT_METHODS } from '@/config/registration';
+import { BUSINESS_TYPES, DESCRIPTION_MAX, DOCTOR_SPECIALTIES, HEALTH_PROVIDER_TYPES, PASSWORD_MIN, PAYMENT_METHODS } from '@/config/registration';
 import { DAYS } from './hours';
 import { normalizePhone } from './phone';
 
@@ -39,6 +39,13 @@ const password = z.string().min(PASSWORD_MIN)
 const businessFields = {
   name: text(2, 60),
   category: z.enum(REGISTRATION_CATEGORIES),
+  healthProviderType: optional(z.enum(HEALTH_PROVIDER_TYPES)),
+  slmcNumber: optional(z.string().trim().max(40).regex(/^[\p{L}\d][\p{L}\p{M}\d /.()-]*$/u)),
+  doctorSpecialty: optional(z.enum(DOCTOR_SPECIALTIES)),
+  doctorQualifications: optional(text(2, 120)),
+  channelingFee: optional(z.coerce.number().int().min(100).max(100_000)),
+  doctorTreats: optional(text(5, 240)),
+  doctorHospital: optional(text(2, 100)),
   businessType: z.enum(BUSINESS_TYPES),
   brNumber: optional(z.string().trim().max(40).regex(/^[\p{L}\d][\p{L}\p{M}\d /.()-]*$/u)),
   yearEstablished: optional(z.coerce.number().int().min(1800).refine(year => year <= new Date().getFullYear(), 'This year is in the future.')),
@@ -66,7 +73,20 @@ export const registrationSchema = z.strictObject({
   town: z.string().max(40),
   address: text(2, 120),
   website: optional(website),
-}).refine(value => Object.hasOwn(DISTRICT_OF, String(value?.town)) && DISTRICT_OF[value.town] === value.district, { path: ['town'], message: 'Choose a town in this district.', when: () => true });
+}).refine(value => Object.hasOwn(DISTRICT_OF, String(value?.town)) && DISTRICT_OF[value.town] === value.district, { path: ['town'], message: 'Choose a town in this district.', when: () => true })
+  .superRefine((value, ctx) => {
+    if (value.category !== 'Doctors & Health') return;
+    if (!value.healthProviderType) {
+      ctx.addIssue({ code: 'custom', path: ['healthProviderType'], message: 'Choose whether you are registering as a Doctor or Clinic.' });
+      return;
+    }
+    if (value.healthProviderType !== 'Doctor / Medical Practitioner') return;
+    if (!value.slmcNumber) ctx.addIssue({ code: 'custom', path: ['slmcNumber'], message: 'Enter your SLMC registration / medical license number.' });
+    if (!value.doctorSpecialty) ctx.addIssue({ code: 'custom', path: ['doctorSpecialty'], message: 'Select your medical specialty.' });
+    if (!value.doctorQualifications) ctx.addIssue({ code: 'custom', path: ['doctorQualifications'], message: 'Enter your medical qualifications (e.g. MBBS, MD).' });
+    if (!value.channelingFee) ctx.addIssue({ code: 'custom', path: ['channelingFee'], message: 'Enter your consultation / channeling fee in LKR.' });
+    if (!value.doctorTreats) ctx.addIssue({ code: 'custom', path: ['doctorTreats'], message: 'List common conditions or symptoms you treat.' });
+  });
 
 export type Registration = z.infer<typeof registrationSchema>;
 
@@ -75,3 +95,29 @@ export const statusChangeSchema = z.strictObject({ status: z.enum(['approved', '
 export const loginSchema = z.strictObject({ email, password: z.string().min(1).max(200) });
 
 export const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
+
+const imageRef = z.string().trim().max(450_000)
+  .refine(value => /^https?:\/\//i.test(value) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value), 'Use a valid PNG, JPG, or WebP image.');
+
+const promotionSchema = z.strictObject({
+  id: z.string().trim().min(1).max(60),
+  title: text(2, 100),
+  badge: optional(text(1, 40)),
+  note: optional(text(1, 140)),
+  bannerUrl: optional(imageRef),
+});
+
+export const ownerProfileUpdateSchema = z.strictObject({
+  profileImage: optional(imageRef),
+  socialLinks: z.strictObject({
+    facebook: optional(website),
+    instagram: optional(website),
+    tiktok: optional(website),
+    youtube: optional(website),
+    bookingUrl: optional(website),
+  }).optional(),
+  photos: z.array(imageRef).max(8).optional(),
+  promotions: z.array(promotionSchema).max(6).optional(),
+});
+
+export type OwnerProfileUpdate = z.infer<typeof ownerProfileUpdateSchema>;

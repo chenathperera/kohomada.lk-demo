@@ -4,20 +4,22 @@ import { Business, BUSINESS_STATUSES, type BusinessDetails, type BusinessRecord,
 import { BusinessOwner, type BusinessOwnerRecord } from '@/models/BusinessOwner';
 import { hashPassword } from './credentials';
 import { connectToDatabase } from './mongodb';
-import type { Registration } from './validation';
+import type { OwnerProfileUpdate, Registration } from './validation';
 import type { StoredLogo } from './logo';
 
 const PUBLIC_LIMIT = 500;
 export const ADMIN_PAGE_SIZE = 50;
 
 export type PublicBusiness = { id: string } & Pick<BusinessDetails, 'name' | 'category' | 'phone' | 'address' | 'town'>
-  & Required<Pick<BusinessDetails, 'location' | 'yearEstablished' | 'hours' | 'payments' | 'description' | 'website' | 'logoUrl'>>;
+  & Required<Pick<BusinessDetails, 'location' | 'yearEstablished' | 'hours' | 'payments' | 'description' | 'website' | 'logoUrl'>>
+  & Pick<BusinessDetails, 'profileImage' | 'socialLinks' | 'photos' | 'promotions' | 'healthProviderType' | 'doctorSpecialty' | 'doctorQualifications' | 'channelingFee' | 'doctorTreats' | 'doctorHospital'>;
 export type OwnerContact = { name: string; email: string };
 /** Everything a review needs. The password hash is never read for this. */
 export type AdminBusiness = PublicBusiness & {
   district: string | null;
   businessType: string | null;
   brNumber: string | null;
+  slmcNumber: string | null;
   owner: OwnerContact | null;
   status: BusinessStatus;
   createdAt: string;
@@ -40,12 +42,23 @@ const toPublic = ({ _id, formData: f }: BusinessRecord): PublicBusiness => ({
   description: f.description ?? '',
   website: f.website ?? null,
   logoUrl: f.logoUrl ?? null,
+  profileImage: f.profileImage ?? null,
+  socialLinks: f.socialLinks ?? null,
+  photos: f.photos ?? [],
+  promotions: f.promotions ?? [],
+  healthProviderType: f.healthProviderType ?? null,
+  doctorSpecialty: f.doctorSpecialty ?? null,
+  doctorQualifications: f.doctorQualifications ?? null,
+  channelingFee: f.channelingFee ?? null,
+  doctorTreats: f.doctorTreats ?? null,
+  doctorHospital: f.doctorHospital ?? null,
 });
 const toAdmin = (record: BusinessRecord, owner: OwnerContact | null): AdminBusiness => ({
   ...toPublic(record),
   district: record.formData.district ?? null,
   businessType: record.formData.businessType ?? null,
   brNumber: record.formData.brNumber ?? null,
+  slmcNumber: record.formData.slmcNumber ?? null,
   owner,
   status: record.status,
   createdAt: record.createdAt.toISOString(),
@@ -125,6 +138,22 @@ export async function getForOwner(owner: BusinessOwnerRecord): Promise<{ status:
   await connectToDatabase();
   const record = await Business.findById(owner.businessId).lean<BusinessRecord>();
   return record && { status: record.status, business: toPublic(record) };
+}
+
+/** Updates editable profile media, social links, photos, and promotion banners for an approved owner. */
+export async function updateForOwner(owner: BusinessOwnerRecord, update: OwnerProfileUpdate): Promise<PublicBusiness | null> {
+  await connectToDatabase();
+  const set: Record<string, unknown> = {};
+  if (update.profileImage !== undefined) set['formData.profileImage'] = update.profileImage;
+  if (update.socialLinks !== undefined) set['formData.socialLinks'] = update.socialLinks;
+  if (update.photos !== undefined) set['formData.photos'] = update.photos;
+  if (update.promotions !== undefined) set['formData.promotions'] = update.promotions;
+  const record = await Business.findOneAndUpdate(
+    { _id: owner.businessId, status: 'approved' },
+    { $set: set },
+    { returnDocument: 'after' },
+  ).lean<BusinessRecord>();
+  return record && toPublic(record);
 }
 
 export async function listForAdmin(status: BusinessStatus | undefined, page: number) {
