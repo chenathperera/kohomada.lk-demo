@@ -35,6 +35,21 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
         <dl className="panel details">
           <dt>Business name</dt><dd>{business.name}</dd>
           <dt>Category</dt><dd>{business.category}</dd>
+          {business.healthProviderType && (
+            <>
+              <dt>Health provider type</dt><dd>{business.healthProviderType}</dd>
+            </>
+          )}
+          {business.healthProviderType === 'Doctor / Medical Practitioner' && (
+            <>
+              <dt>SLMC license number</dt><dd><strong>{business.slmcNumber ?? NOT_GIVEN}</strong></dd>
+              <dt>Medical specialty</dt><dd>{business.doctorSpecialty ?? NOT_GIVEN}</dd>
+              <dt>Qualifications</dt><dd>{business.doctorQualifications ?? NOT_GIVEN}</dd>
+              <dt>Channeling fee</dt><dd>{business.channelingFee ? `LKR ${business.channelingFee.toLocaleString()}` : NOT_GIVEN}</dd>
+              <dt>Conditions treated</dt><dd>{business.doctorTreats ?? NOT_GIVEN}</dd>
+              <dt>Hospital / clinic attachment</dt><dd>{business.doctorHospital ?? NOT_GIVEN}</dd>
+            </>
+          )}
           <dt>Business type</dt><dd>{business.businessType ?? NOT_GIVEN}</dd>
           <dt>BR number</dt><dd>{business.brNumber ?? NOT_GIVEN}</dd>
           <dt>Year established</dt><dd>{business.yearEstablished ?? NOT_GIVEN}</dd>

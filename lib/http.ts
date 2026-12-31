@@ -26,16 +26,16 @@ export function isSameOrigin(request: Request): boolean {
 type Parsed<T> = { data: T; response?: never } | { data?: never; response: NextResponse };
 
 /** Checks origin, content type, size and shape. Returns either clean data or the error to send. */
-export async function readJson<T>(request: Request, schema: ZodType<T>): Promise<Parsed<T>> {
+export async function readJson<T>(request: Request, schema: ZodType<T>, maxBytes = MAX_BODY_BYTES): Promise<Parsed<T>> {
   if (!isSameOrigin(request)) return { response: fail(403, 'bad_origin', 'This request was blocked.') };
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
     return { response: fail(415, 'bad_content_type', 'Send the request as JSON.') };
   }
-  if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) {
+  if (Number(request.headers.get('content-length')) > maxBytes) {
     return { response: fail(413, 'too_large', 'The request is too large.') };
   }
   const raw = await request.text();
-  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return { response: fail(413, 'too_large', 'The request is too large.') };
+  if (Buffer.byteLength(raw) > maxBytes) return { response: fail(413, 'too_large', 'The request is too large.') };
 
   return parseJson(raw, schema);
 }

@@ -5,6 +5,22 @@ export const BUSINESS_TYPES = [
 
 export const PAYMENT_METHODS = ['Cash', 'LankaQR', 'Visa / Mastercard', 'Bank Transfer', 'Koko / Mintpay'] as const;
 
+export const HEALTH_PROVIDER_TYPES = [
+  'Doctor / Medical Practitioner',
+  'Medical Clinic / Hospital / Lab',
+] as const;
+
+export const DOCTOR_SPECIALTIES = [
+  'General Physician',
+  'Cardiology (Heart)',
+  'Dermatology (Skin)',
+  'Pediatrics (Child Care)',
+  'ENT (Ear, Nose, Throat)',
+  'Dental & Oral',
+  'Eye Care',
+  'Orthopedic (Bone & Joint)',
+] as const;
+
 export const DESCRIPTION_MAX = 280;
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
