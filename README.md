@@ -54,7 +54,7 @@ To go live, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Owner accounts** are in the `businessowners` collection, one per business, with a bcrypt password hash. Owners and admins sign in separately, with different cookies. Only owners of approved businesses get a session.
 - **The same email** cannot register twice. If a business is deleted from the database, its email can be used again.
 - **Limits:** 20 registrations an hour and 30 owner sign-ins in 15 minutes from one connection, and 5 wrong passwords lock an account for 15 minutes. Counters are in `ratelimits` and MongoDB removes them by itself.
-- **Logos** need a Vercel Blob store, see [DEPLOYMENT.md](DEPLOYMENT.md). Until one is connected, the form says that logo upload is not available.
+- **Logos** are kept in Cloudinary and uploaded by the server only, see [CLOUDINARY.md](CLOUDINARY.md). Until the three `CLOUDINARY_*` settings exist, the form says that logo upload is not available. `npm run test:logos` runs the offline tests.
 - **Samples** in `src/data.js` are fictional. They are labelled "Sample", have no phone numbers and always come after real listings.
 - **Bookings and enquiries** open WhatsApp with a prepared message. The site does not store them.
 - **The business dashboard** shows the signed-in owner their own listing. Ranking, reviews, views and promotions stay empty until those features exist.

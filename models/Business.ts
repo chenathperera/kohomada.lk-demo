@@ -37,6 +37,8 @@ export interface BusinessDetails {
   description?: string;
   website?: string | null;
   logoUrl?: string | null;
+  /** Cloudinary public ID, kept private for lifecycle cleanup. Older records have none. */
+  logoPublicId?: string | null;
   profileImage?: string | null;
   socialLinks?: SocialLinks | null;
   photos?: string[];

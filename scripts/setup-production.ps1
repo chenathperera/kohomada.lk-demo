@@ -54,7 +54,9 @@ $save.Add_Click({
     if (!$secretMatch.Success) { throw 'A generated production AUTH_SECRET is required.' }
     $encoded = [Uri]::EscapeDataString($passwordBox.Text)
     $connection = 'mongodb+srv://kohomada_user:' + $encoded + '@' + $atlasHost + '/kohomada?retryWrites=true&w=majority&authSource=admin&appName=Kohomada'
-    $content = "# Production only. Never commit or share this file.`nMONGODB_URI=$connection`nAUTH_SECRET=$($secretMatch.Groups[1].Value)`n"
+    # Preserve unrelated server configuration, including Cloudinary credentials.
+    $preserved = [regex]::Replace($current, '(?m)^(MONGODB_URI|AUTH_SECRET)=[^\r\n]*(\r?\n|$)', '')
+    $content = $preserved.TrimEnd() + "`nMONGODB_URI=$connection`nAUTH_SECRET=$($secretMatch.Groups[1].Value)`n"
     [System.IO.File]::WriteAllText($productionPath, $content, (New-Object System.Text.UTF8Encoding($false)))
     $passwordBox.Clear()
     $encoded = $null; $connection = $null; $content = $null; $current = $null
