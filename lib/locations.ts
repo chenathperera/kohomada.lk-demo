@@ -1,5 +1,6 @@
 import 'server-only';
 import { DISTRICT_OF, slugOf } from '@/config/locations';
+import { namePattern } from '@/config/names';
 import { Business } from '@/models/Business';
 import { Location, type HeroImage, type LocationRecord } from '@/models/Location';
 import { findHeroImages, releaseHeroImages } from './hero-images';
@@ -40,10 +41,10 @@ export async function getActiveLocation(slug: string): Promise<(PublicLocation &
   return record && { town: record.town, district: record.district, slug: record.slug, heroImages: record.heroImages.map(image => image.url) };
 }
 
-/** Whether an admin has added this town, which is not in the built-in list, and made it active. */
-export async function isAddedTown(town: string, district: string): Promise<boolean> {
+/** The saved spelling of a town that is not built in, when an admin has added it to this district and made it active. */
+export async function addedTown(town: string, district: string): Promise<string | undefined> {
   await connectToDatabase();
-  return Boolean(await Location.exists({ slug: slugOf(town), town, district, isActive: true }));
+  return (await Location.findOne({ slug: slugOf(town), district, isActive: true }, { town: 1 }).lean<LocationRecord>())?.town;
 }
 
 export async function listLocations(): Promise<AdminLocation[]> {
@@ -92,7 +93,7 @@ export async function updateLocation(id: string, input: LocationInput): Promise<
   const problem = nameProblem(input);
   if (problem) return problem;
   // Businesses are saved with the name of their town, so an added town that is in use keeps its name.
-  if (renamed && !isBuiltIn(current.town) && await Business.exists({ 'formData.town': current.town })) {
+  if (renamed && !isBuiltIn(current.town) && await Business.exists({ 'formData.town': namePattern(current.town) })) {
     return { problem: `Businesses are registered in ${current.town}, so its name and district cannot change.`, field: 'town' };
   }
   const images = await findHeroImages(input.images, current.heroImages);

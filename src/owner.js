@@ -3,6 +3,7 @@ import { DEFAULT_TOWN, DISTRICT_NAMES, DISTRICT_OF } from '../config/locations';
 import { DESCRIPTION_MAX, LOGO_MAX_BYTES, LOGO_TYPES } from '../config/registration';
 import { formatHours, formatTime } from '../lib/hours';
 import { formatPhone } from '../lib/phone';
+import { initVacancies } from './vacancies.js';
 
 // Only remembers which page to open first ("registered" or "signed-in"). Access is always decided by the server.
 const hintKey = 'kohomada-owner';
@@ -15,7 +16,7 @@ const ERROR_KEYS = {
   password: 'errPassword', phone: 'regPhoneError', district: 'errDistrict', town: 'errTown', address: 'regAddressError', website: 'errWebsite',
 };
 
-export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal, showView, showHome, openListing, syncListing, chosenTown }) {
+export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal, showView, showHome, openListing, listingChanged, chosenTown }) {
   const readHint = () => { try { return localStorage.getItem(hintKey); } catch { return null; } };
   const saveHint = value => { try { localStorage.setItem(hintKey, value); } catch { /* storage is unavailable, keep going */ } syncLoginButtons(); };
   const syncLoginButtons = () => $$('.auth-pill, .nav-auth-mobile').forEach(button => { button.hidden = readHint() === 'signed-in'; });
@@ -283,9 +284,11 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     window.scrollTo({ top: 0, behavior: 'instant' });
     $('#registerDoneTitle').focus({ preventScroll: true });
   }
-  function openRegister() {
+  /** `category` starts the form with that category chosen, when the visitor comes from its page. */
+  function openRegister(category) {
     form.hidden = false;
     done.hidden = true;
+    if (category) { form.elements.category.value = category; showFieldError('category'); syncHealthFields(); }
     suggestTown();
     showView('register');
     $(`#regStep${step}Title`).focus({ preventScroll: true });
@@ -336,7 +339,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
   };
 
   /* ---------- Dashboard ---------- */
-  let business = null, opening = false;
+  let business = null, opening = false, activeDashTab = 'overview';
   /** Shows the dashboard when the server confirms a signed-in, approved owner. Returns the server's status code. */
   async function loadDashboard() {
     const { status, body } = await send('/api/owner/business');
@@ -345,6 +348,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
       saveHint('signed-in');
       renderDashboard();
       setDashTab(activeDashTab);
+      vacancies.load();
       showView('dashboard');
     } else if (status === 401) {
       business = null;
@@ -360,10 +364,11 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     if (registered) openLogin(); else openRegister();
     toast(t(registered ? 'dashNeedsLogin' : 'dashNeedsAccount'));
   }
-  /** What every "Business dashboard" button does. */
-  async function openDashboard() {
+  /** What every "Business dashboard" button does. A tab named here also opens after signing in. */
+  async function openDashboard(tab) {
     if (opening) return;
     opening = true;
+    if (tab) activeDashTab = tab;
     const hint = readHint(), signedIn = Boolean(business) || hint === 'signed-in';
     // Without a sign-in here the right page opens at once. The server is still asked, because only it can be sure.
     if (!signedIn) askToSignIn(Boolean(hint));
@@ -452,7 +457,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     }, 60);
     if (status === 200 && body.business) {
       business = body.business;
-      syncListing?.(business);
+      listingChanged();
       renderDashboard();
       toast(successMsg);
       return true;
@@ -605,7 +610,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
   $('#completeProfile').onclick = showDetails;
   $('#openPublicProfile').onclick = () => openListing(business);
   $('#dashViewPublicFromProfile')?.addEventListener('click', () => openListing(business));
-  $('#refreshTips').onclick = openDashboard;
+  $('#refreshTips').onclick = () => openDashboard();
   $('#reviewsAction').onclick = () => openModal(t('dashReviewsTitle'), t('reviewsClosed'), '', '', t('ok'));
   $('#ownerSignOut').onclick = async () => {
     const { status } = await send('/api/owner/logout', { method: 'POST' });
@@ -615,7 +620,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     showHome();
     toast(t('signedOut'));
   };
-  let activeDashTab = 'overview';
+  const vacancies = initVacancies({ $, $$, esc, t, toast, send, setText, setBusy });
   function setDashTab(tab) {
     activeDashTab = tab || 'overview';
     $$('.dash-nav a').forEach(link => {
@@ -641,9 +646,9 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
   }));
   setDashTab('overview');
 
-  $$('[data-open-dashboard]').forEach(button => button.onclick = openDashboard);
+  $$('[data-open-dashboard]').forEach(button => button.onclick = () => openDashboard(button.dataset.openDashboard));
   $$('[data-open-login]').forEach(button => button.onclick = () => openLogin());
-  $$('[data-open-register]').forEach(button => button.onclick = openRegister);
+  $$('[data-open-register]').forEach(button => button.onclick = () => openRegister(button.dataset.openRegister));
   $$('[data-go-home]').forEach(button => button.onclick = showHome);
   syncLoginButtons();
   suggestTown();
@@ -651,8 +656,8 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
   syncHealthFields();
 
   return {
-    openRegister,
+    openRegister, openDashboard,
     /** Redraws the parts that are not plain translated text. */
-    onLanguage() { $('.auth-pill').title = t('navLogin'); syncHours(); renderSummary(); renderStatus(); renderDashboard(); },
+    onLanguage() { $('.auth-pill').title = t('navLogin'); syncHours(); renderSummary(); renderStatus(); renderDashboard(); vacancies.draw(); },
   };
 }

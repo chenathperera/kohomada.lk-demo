@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { REGISTRATION_CATEGORIES } from '@/config/categories';
-import { DISTRICT_NAMES, DISTRICT_OF, HERO_IMAGE_COUNT } from '@/config/locations';
+import { findCategory } from '@/config/categories';
+import { JOB_CATEGORIES, JOB_DESCRIPTION_MAX, JOB_TYPES } from '@/config/jobs';
+import { DISTRICT_NAMES, DISTRICT_OF, districtNamed, HERO_IMAGE_COUNT, townNamed } from '@/config/locations';
 import { BUSINESS_TYPES, DESCRIPTION_MAX, DOCTOR_SPECIALTIES, HEALTH_PROVIDER_TYPES, PASSWORD_MIN, PAYMENT_METHODS } from '@/config/registration';
 import { DAYS } from './hours';
 import { normalizePhone } from './phone';
@@ -43,10 +44,18 @@ const inDistrict = (town: unknown, district: unknown) => Object.hasOwn(DISTRICT_
   ? DISTRICT_OF[String(town)] === district
   : TOWN_NAME.test(String(town)) && DISTRICT_NAMES.includes(String(district));
 
+/** Accepts a category in any style, or by an older name. Its one current name is what gets saved. */
+const category = z.string().max(60).transform((value, ctx) => {
+  const name = findCategory(value)?.name;
+  if (name) return name;
+  ctx.addIssue({ code: 'custom', message: 'Choose a category from the list.' });
+  return z.NEVER;
+});
+
 /** Step 1 of the registration form. */
 const businessFields = {
   name: text(2, 60),
-  category: z.enum(REGISTRATION_CATEGORIES),
+  category,
   healthProviderType: optional(z.enum(HEALTH_PROVIDER_TYPES)),
   slmcNumber: optional(z.string().trim().max(40).regex(/^[\p{L}\d][\p{L}\p{M}\d /.()-]*$/u)),
   doctorSpecialty: optional(z.enum(DOCTOR_SPECIALTIES)),
@@ -77,8 +86,9 @@ export const registrationSchema = z.strictObject({
     }
     return phone;
   }),
-  district: z.string().max(40),
-  town: z.string().max(40),
+  // Saved in the listed spelling. A name that is not in the list is left for the checks below and in the route.
+  district: z.string().max(40).transform(value => districtNamed(value) ?? value),
+  town: z.string().max(40).transform(value => townNamed(value) ?? value),
   address: text(2, 120),
   website: optional(website),
 }).refine(value => inDistrict(value?.town, value?.district), { path: ['town'], message: 'Choose a town in this district.', when: () => true })
@@ -110,6 +120,20 @@ export const locationSchema = z.strictObject({
 export type LocationInput = z.infer<typeof locationSchema>;
 
 export const statusChangeSchema = z.strictObject({ status: z.enum(['approved', 'rejected']) });
+
+export const categoryChangeSchema = z.strictObject({ category });
+
+/** The "Post a vacancy" form in the business dashboard. The description keeps its line breaks. */
+export const jobSchema = z.strictObject({
+  title: text(3, 80),
+  category: z.enum(JOB_CATEGORIES),
+  type: z.enum(JOB_TYPES),
+  salary: optional(text(2, 60)),
+  description: z.string().max(4000)
+    .transform(value => value.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim())
+    .pipe(z.string().min(20).max(JOB_DESCRIPTION_MAX)),
+});
+export type JobInput = z.infer<typeof jobSchema>;
 
 export const loginSchema = z.strictObject({ email, password: z.string().min(1).max(200) });
 

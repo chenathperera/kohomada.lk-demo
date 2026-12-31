@@ -39,14 +39,17 @@ export async function findHeroImages(publicIds: string[], current: HeroImage[] =
   return images.length === publicIds.length ? images : null;
 }
 
-/** Deletes images a saved location no longer shows, once the admin has the answer. Failures are retried after a day. */
+/** Releases photos this database uploaded once the admin has the answer. Imported references share the source asset. */
 export function releaseHeroImages(publicIds: string[]): void {
   if (!publicIds.length) return;
   after(async () => {
     try {
       const { discard } = await storage();
-      await uploads().updateMany({ _id: { $in: publicIds } }, { $set: { checkAfter: new Date(Date.now() + LOGO_RECHECK_MS) }, $unset: { url: '' } });
-      for (const publicId of publicIds) await discard(publicId);
+      const checkAfter = new Date(Date.now() + LOGO_RECHECK_MS);
+      for (const publicId of publicIds) {
+        const { matchedCount } = await uploads().updateOne({ _id: publicId }, { $set: { checkAfter }, $unset: { url: '' } });
+        if (matchedCount) await discard(publicId);
+      }
     } catch {
       console.error('[images] Cleanup deferred. Run the logo cleanup command to retry.');
     }

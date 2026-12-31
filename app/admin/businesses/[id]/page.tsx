@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import AdminHeader from '@/components/admin/AdminHeader';
+import CategoryForm from '@/components/admin/CategoryForm';
 import StatusActions from '@/components/admin/StatusActions';
 import StatusBadge from '@/components/admin/StatusBadge';
 import { formatDate } from '@/components/admin/format';
@@ -34,7 +35,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
         </div>
         <dl className="panel details">
           <dt>Business name</dt><dd>{business.name}</dd>
-          <dt>Category</dt><dd>{business.category}</dd>
+          <dt>Category</dt><dd><CategoryForm id={business.id} saved={business.category} /></dd>
           {business.healthProviderType && (
             <>
               <dt>Health provider type</dt><dd>{business.healthProviderType}</dd>

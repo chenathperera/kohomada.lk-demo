@@ -1,0 +1,39 @@
+  <main id="home">
+    <section class="page-hero">
+      <div class="wrap">
+        <div class="page-hero-row">
+          <div>
+            <nav class="page-crumbs" aria-label="Breadcrumb"><a href="/" data-i18n="home">Home</a><span aria-hidden="true">/</span><b data-i18n="navHiring">We're Hiring</b></nav>
+            <h1 data-i18n="jobsHeading">Find local jobs near you</h1>
+            <p data-i18n="jobsIntro">Vacancies posted by approved businesses on Kohomada.lk. Contact them directly to apply.</p>
+          </div>
+          <svg class="page-art" aria-hidden="true"><use href="#s-jobs"/></svg>
+        </div>
+        <div class="page-toolbar">
+          <div class="smart-search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="searchInput" type="search" maxlength="100" placeholder="Search by job title, business or town" data-i18n-ph="jobsSearchPh" autocomplete="off" aria-label="Search job vacancies" data-i18n-aria="jobsSearchPh"><button type="button" class="clear-search" id="clearSearch" aria-label="Clear search" data-i18n-aria="clearSearch" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+          <div class="search-place">
+            <label><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span data-i18n="districtLabel">District</span><select id="districtSelect"><option value="">Select district</option></select></label>
+            <label><svg class="i" aria-hidden="true"><use href="#i-building"/></svg><span data-i18n="townLabel">Town</span><select id="townSelect" disabled><option value="">Select town</option></select></label>
+            <button type="button" class="btn btn-purple" id="searchSubmit"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="searchBtn">Search</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="business-section page-results">
+      <div class="wrap">
+        <div class="page-filters">
+          <div class="quick-filter-bar" role="group" aria-label="Job type" data-i18n-aria="jobType">
+            <button type="button" class="qf-pill" data-type="" aria-pressed="true" data-i18n="jobAllTypes">All types</button>
+            <!-- job types -->
+          </div>
+          <div class="page-filters-end">
+            <label class="sort-field"><span data-i18n="rfCategory">Category</span><select id="jobCategory"></select></label>
+            <button type="button" class="btn btn-purple" data-open-dashboard="jobs"><svg class="i" aria-hidden="true"><use href="#i-briefcase"/></svg> <span data-i18n="jobPost">Post a job</span></button>
+          </div>
+        </div>
+        <div class="filter-row"><span id="resultCount" role="status"></span><span id="activeFilters"></span></div>
+        <div class="jobs-grid" id="results"></div>
+        <div class="directory-footer"><button type="button" class="btn btn-purple" id="moreBtn" data-i18n="loadMore" hidden>Load more</button></div>
+      </div>
+    </section>
+  </main>

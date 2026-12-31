@@ -1,5 +1,7 @@
 import 'server-only';
 import { Types } from 'mongoose';
+import { findCategory } from '@/config/categories';
+import { DISTRICT_OF, districtNamed, townNamed } from '@/config/locations';
 import { Business, BUSINESS_STATUSES, type BusinessDetails, type BusinessRecord, type BusinessStatus } from '@/models/Business';
 import { BusinessOwner, type BusinessOwnerRecord } from '@/models/BusinessOwner';
 import { hashPassword } from './credentials';
@@ -7,16 +9,14 @@ import { connectToDatabase } from './mongodb';
 import type { OwnerProfileUpdate, Registration } from './validation';
 import type { StoredLogo } from './logo';
 
-const PUBLIC_LIMIT = 500;
 export const ADMIN_PAGE_SIZE = 50;
 
-export type PublicBusiness = { id: string } & Pick<BusinessDetails, 'name' | 'category' | 'phone' | 'address' | 'town'>
+export type PublicBusiness = { id: string; district: string | null } & Pick<BusinessDetails, 'name' | 'category' | 'phone' | 'address' | 'town'>
   & Required<Pick<BusinessDetails, 'location' | 'yearEstablished' | 'hours' | 'payments' | 'description' | 'website' | 'logoUrl'>>
   & Pick<BusinessDetails, 'profileImage' | 'socialLinks' | 'photos' | 'promotions' | 'healthProviderType' | 'doctorSpecialty' | 'doctorQualifications' | 'channelingFee' | 'doctorTreats' | 'doctorHospital'>;
 export type OwnerContact = { name: string; email: string };
 /** Everything a review needs. The password hash is never read for this. */
 export type AdminBusiness = PublicBusiness & {
-  district: string | null;
   businessType: string | null;
   brNumber: string | null;
   slmcNumber: string | null;
@@ -27,14 +27,20 @@ export type AdminBusiness = PublicBusiness & {
 };
 export type StatusCounts = Record<BusinessStatus | 'total', number>;
 
+/** Where a business is, in the listed spelling. The first registration form did not ask for the district. */
+export function placeOf(saved: Pick<BusinessDetails, 'town' | 'district'>): { town: string; district: string | null } {
+  const town = townNamed(saved.town) ?? saved.town;
+  return { town, district: districtNamed(saved.district) ?? DISTRICT_OF[town] ?? null };
+}
+
 /** Copies named fields only, so anything added to formData later stays private by default. */
-const toPublic = ({ _id, formData: f }: BusinessRecord): PublicBusiness => ({
+export const toPublic = ({ _id, formData: f }: BusinessRecord): PublicBusiness => ({
   id: String(_id),
   name: f.name,
-  category: f.category,
+  category: findCategory(f.category)?.name ?? f.category,
   phone: f.phone,
   address: f.address,
-  town: f.town,
+  ...placeOf(f),
   location: f.location ?? null,
   yearEstablished: f.yearEstablished ?? null,
   hours: f.hours ?? null,
@@ -55,7 +61,6 @@ const toPublic = ({ _id, formData: f }: BusinessRecord): PublicBusiness => ({
 });
 const toAdmin = (record: BusinessRecord, owner: OwnerContact | null): AdminBusiness => ({
   ...toPublic(record),
-  district: record.formData.district ?? null,
   businessType: record.formData.businessType ?? null,
   brNumber: record.formData.brNumber ?? null,
   slmcNumber: record.formData.slmcNumber ?? null,
@@ -126,13 +131,6 @@ export async function registerBusiness(registration: Registration, logo: StoredL
   return { id: String(businessId) };
 }
 
-export async function listApproved(): Promise<PublicBusiness[]> {
-  await connectToDatabase();
-  const records = await Business.find({ status: 'approved' })
-    .sort({ createdAt: -1 }).limit(PUBLIC_LIMIT).lean<BusinessRecord[]>();
-  return records.map(toPublic);
-}
-
 /** The signed-in owner's own business. The id comes from their account, never from the request. */
 export async function getForOwner(owner: BusinessOwnerRecord): Promise<{ status: BusinessStatus; business: PublicBusiness } | null> {
   await connectToDatabase();
@@ -179,6 +177,13 @@ export async function getForAdmin(id: string): Promise<AdminBusiness | null> {
 export async function setStatus(id: string, status: 'approved' | 'rejected'): Promise<AdminBusiness | null> {
   await connectToDatabase();
   return withOwner(await Business.findByIdAndUpdate(id, { $set: { status } }, { returnDocument: 'after', runValidators: true })
+    .lean<BusinessRecord>());
+}
+
+/** Moves a business to another category. Nothing else in the record changes. */
+export async function setCategory(id: string, category: string): Promise<AdminBusiness | null> {
+  await connectToDatabase();
+  return withOwner(await Business.findByIdAndUpdate(id, { $set: { 'formData.category': category } }, { returnDocument: 'after' })
     .lean<BusinessRecord>());
 }
 

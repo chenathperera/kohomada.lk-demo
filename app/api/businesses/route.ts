@@ -1,9 +1,10 @@
 import { after } from 'next/server';
 import { DISTRICT_OF } from '@/config/locations';
 import { LOGO_MAX_BYTES } from '@/config/registration';
-import { findRegistrationProblem, listApproved, registerBusiness, type RegistrationProblem } from '@/lib/businesses';
+import { findRegistrationProblem, registerBusiness, type RegistrationProblem } from '@/lib/businesses';
 import { fail, json, readForm, serverError } from '@/lib/http';
-import { isAddedTown } from '@/lib/locations';
+import { listBusinesses, parseListingQuery } from '@/lib/listings';
+import { addedTown } from '@/lib/locations';
 import { cleanupLogos, deleteLogo, readLogo, saveLogo } from '@/lib/logo';
 import { withinLimit } from '@/lib/rate-limit';
 import { registrationSchema } from '@/lib/validation';
@@ -16,9 +17,12 @@ const PROBLEMS: Record<RegistrationProblem, string> = {
   duplicate: 'This business has already been submitted.',
 };
 
-export async function GET() {
+/** Approved businesses, one page at a time. Filters: category, district, town, q, specialty, open, offers, ids; sort, page, limit. */
+export async function GET(request: Request) {
+  const query = parseListingQuery(new URL(request.url).searchParams);
+  if ('invalid' in query) return fail(400, 'invalid', 'This filter is not valid.', [query.invalid]);
   try {
-    return json({ businesses: await listApproved() });
+    return json(await listBusinesses(query));
   } catch (error) {
     return serverError('GET /api/businesses', error);
   }
@@ -32,9 +36,9 @@ export async function POST(request: Request) {
       return fail(429, 'too_many', 'Too many registrations from this connection. Please try again in an hour.');
     }
     after(cleanupLogos);
-    if (!Object.hasOwn(DISTRICT_OF, data.town) && !(await isAddedTown(data.town, data.district))) {
-      return fail(400, 'invalid', 'Choose a town in this district.', ['town']);
-    }
+    const town = Object.hasOwn(DISTRICT_OF, data.town) ? data.town : await addedTown(data.town, data.district);
+    if (!town) return fail(400, 'invalid', 'Choose a town in this district.', ['town']);
+    data.town = town;
     const problem = await findRegistrationProblem(data);
     if (problem) return fail(409, problem, PROBLEMS[problem]);
 

@@ -1,0 +1,43 @@
+  <main id="home">
+    <section class="page-hero">
+      <div class="wrap">
+        <div class="page-hero-row">
+          <div>
+            <nav class="page-crumbs" aria-label="Breadcrumb"><a href="/" data-i18n="home">Home</a><span aria-hidden="true">/</span><!-- crumbs --></nav>
+            <h1><!-- heading --></h1>
+            <p><!-- intro --></p>
+          </div>
+          <!-- picture -->
+        </div>
+        <div class="page-toolbar">
+          <div class="smart-search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="searchInput" type="search" maxlength="100" placeholder="" data-i18n-ph="<!-- placeholder key -->" autocomplete="off" aria-label="Search" data-i18n-aria="<!-- placeholder key -->"><button type="button" class="clear-search" id="clearSearch" aria-label="Clear search" data-i18n-aria="clearSearch" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+          <div class="search-place">
+            <label><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span data-i18n="districtLabel">District</span><select id="districtSelect"><option value="">Select district</option></select></label>
+            <label><svg class="i" aria-hidden="true"><use href="#i-building"/></svg><span data-i18n="townLabel">Town</span><select id="townSelect" disabled><option value="">Select town</option></select></label>
+            <button type="button" class="btn btn-purple" id="searchSubmit"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span data-i18n="searchBtn">Search</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+<!-- all categories -->
+    <section class="business-section page-results">
+      <div class="wrap">
+        <div class="page-filters">
+          <div class="quick-filter-bar" role="group" aria-label="Filters" data-i18n-aria="filters">
+            <button type="button" class="qf-pill" data-filter="" aria-pressed="true" data-i18n="qfAll">All businesses</button>
+            <button type="button" class="qf-pill" data-filter="open" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg> <span data-i18n="qfOpen">Open now</span></button>
+            <button type="button" class="qf-pill" data-filter="offers" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg> <span data-i18n="qfOffers">Deals &amp; offers</span></button>
+          </div>
+          <div class="page-filters-end">
+            <button type="button" class="saved-pill" id="savedBtn"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="saved">Saved</span> <b id="savedCount">0</b></button>
+            <label class="sort-field"><span data-i18n="sortBy">Sort by</span><select id="sortSelect"><option value="" data-i18n="sortNew">Newest</option><option value="name" data-i18n="sortName">A–Z</option></select></label>
+          </div>
+        </div>
+        <div class="filter-pills-row" id="specialtyPills" role="group" aria-label="Medical specialty" data-i18n-aria="rfSpecialty" hidden></div>
+        <div class="filter-row"><span id="resultCount" role="status"></span><span id="activeFilters"></span></div>
+        <div class="business-grid" id="results"></div>
+        <div class="directory-footer"><button type="button" class="btn btn-purple" id="moreBtn" data-i18n="loadMore" hidden>Load more</button></div>
+      </div>
+    </section>
+<!-- other categories -->
+  </main>

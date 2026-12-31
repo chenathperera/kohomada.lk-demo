@@ -1,16 +1,12 @@
 // GSAP + ScrollTrigger, Lenis smooth scroll, and React Bits-inspired interactive components
-import React, { useEffect, useState } from 'react';
-import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const h = React.createElement;
 const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lenisInstance = null;
-let trustRoot = null;
 
 /* ---------- 1. Lenis Smooth Scroll synced with GSAP ---------- */
 function initLenis() {
@@ -48,7 +44,7 @@ function initHeroAndScrollAnimations() {
   if (prefersReduced) return;
 
   // Staggered Hero entrance
-  const heroItems = document.querySelectorAll('.hero-eyebrow, #heroHeadline, .hero-copy > p, .smart-search-wrap, .quick-row, .hero-trust');
+  const heroItems = document.querySelectorAll('.hero-eyebrow, #heroHeadline, .hero-copy > p, .smart-search-wrap');
   if (heroItems.length) {
     gsap.fromTo(heroItems,
       { opacity: 0, y: 20 },
@@ -64,7 +60,7 @@ function initHeroAndScrollAnimations() {
   }
 
   // Scroll-triggered reveals for sections
-  document.querySelectorAll('.category-section .section-heading, .business-section .section-heading, .community-section .section-heading, .owner-row').forEach(section => {
+  document.querySelectorAll('.services-section .section-heading, .category-section .section-heading, .business-section .section-heading, .community-section .section-heading, .owner-row').forEach(section => {
     gsap.fromTo(section,
       { opacity: 0, y: 26 },
       {
@@ -93,53 +89,9 @@ export function animateCards(selector) {
   bindSpotlightCards(nodes);
 }
 
-/* ---------- 3. React Bits: CountUp Component (React 19) ---------- */
-function CountUp({ to, decimals = 0, suffix = '', suffixClass = '', star = false, duration = 1100 }) {
-  const [val, setVal] = useState(prefersReduced ? to : 0);
-  useEffect(() => {
-    if (prefersReduced) return;
-    let raf = 0;
-    const start = performance.now();
-    const tick = now => {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setVal(to * eased);
-      if (progress < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [to, duration]);
-  const formatted = decimals ? val.toFixed(decimals) : Math.round(val).toString();
-  if (star) return h('b', { className: 'trust-value' }, `${formatted} `, h('span', { className: 'trust-highlight', 'aria-hidden': 'true' }, '★'));
-  return h('b', { className: 'trust-value' }, formatted, suffix && h('span', { className: suffixClass }, suffix));
-}
-
-function TrustItem({ icon, value, label }) {
-  return h('div', { className: 'trust-item' },
-    h('span', { className: 'trust-icon', 'aria-hidden': 'true' }, h('svg', { className: 'i' }, h('use', { href: `#i-${icon}` }))),
-    h('div', { className: 'trust-copy' }, value, h('span', { className: 'trust-label' }, label))
-  );
-}
-
-function HeroTrustBits({ labels }) {
-  return h(React.Fragment, null,
-    h(TrustItem, { icon: 'store', value: h(CountUp, { to: 250, suffix: '+', suffixClass: 'trust-highlight' }), label: labels.spots }),
-    h(TrustItem, { icon: 'star-outline', value: h(CountUp, { to: 4.8, decimals: 1, star: true }), label: labels.rating }),
-    h(TrustItem, { icon: 'pin', value: h(CountUp, { to: 6, suffix: '+', suffixClass: 'trust-highlight' }), label: labels.towns }),
-    h(TrustItem, { icon: 'compass', value: h(CountUp, { to: 100, suffix: '%', suffixClass: 'trust-highlight' }), label: labels.discovery })
-  );
-}
-
-export function renderHeroTrustBits(labels) {
-  const target = document.getElementById('heroTrustStats');
-  if (!target) return;
-  if (!trustRoot) trustRoot = createRoot(target);
-  trustRoot.render(h(HeroTrustBits, { labels }));
-}
-
-/* ---------- 4. React Bits: SpotlightCard & Magnet Interactions ---------- */
+/* ---------- 3. React Bits: SpotlightCard & Magnet Interactions ---------- */
 export function bindSpotlightCards(elements) {
-  const list = elements || document.querySelectorAll('.category-card, .business-card, .community-card');
+  const list = elements || document.querySelectorAll('.business-card');
   list.forEach(card => {
     if (card.dataset.spotlightBound) return;
     card.dataset.spotlightBound = '1';
@@ -167,9 +119,8 @@ function bindMagnet(el) {
 }
 
 /* ---------- Boot ---------- */
-export function initMotion(trustLabels) {
+export function initMotion() {
   initLenis();
   initHeroAndScrollAnimations();
   bindSpotlightCards();
-  if (trustLabels) renderHeroTrustBits(trustLabels);
 }

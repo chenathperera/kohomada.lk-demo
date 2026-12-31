@@ -69,6 +69,7 @@ const businessSchema = new Schema<BusinessRecord>(
   { timestamps: true },
 );
 businessSchema.index({ status: 1, createdAt: -1 });
+businessSchema.index({ status: 1, 'formData.category': 1, createdAt: -1 });
 
 export const Business: Model<BusinessRecord> =
   (mongoose.models.Business as Model<BusinessRecord>) ?? mongoose.model<BusinessRecord>('Business', businessSchema);

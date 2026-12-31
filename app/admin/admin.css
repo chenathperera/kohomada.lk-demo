@@ -122,3 +122,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
   .details dd { padding-top: 2px; }
   .details dt:nth-last-child(2) { border-bottom: 0; }
 }
+
+/* Category change on the business page */
+.category-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.category-form select { height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; }

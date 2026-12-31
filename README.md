@@ -36,15 +36,21 @@ To go live, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 
 | Path | Contents |
 |---|---|
-| `src/site.html`, `src/*.js`, `src/*.css` | The public site: the original markup, scripts and styles |
+| `src/site.html` | What every public page shares: header, business profile, registration, sign-in, dashboard and footer |
+| `src/screens` | The home page, the category page and the jobs page: markup and script of each |
+| `src/*.js`, `src/*.css` | The scripts the pages share, starting at `src/app.js`, and the styles |
+| `lib/site-markup.ts` | Puts the pages together at build time. Restart `npm run dev` after editing an `.html` file |
 | `src/owner.js` | Registration, owner sign-in and the business dashboard |
-| `app/(public)` | The page that serves the public site |
+| `app/(public)` | The public addresses: `/`, `/categories`, `/categories/<slug>` and `/jobs` |
 | `app/admin`, `components/admin` | Admin panel |
 | `app/api` | API routes |
 | `lib`, `models` | Database, validation, sign-in and data models |
 | `config/locations.ts` | The built-in towns and the default town. More towns can be added under Admin > Locations |
-| `config/categories.ts` | Registration categories, and the home page category each one appears under |
+| `config/categories.ts` | The categories: names, addresses, texts and search words. A category added here gets its own page and a place in the registration form |
+| `config/jobs.ts` | Job categories and types |
 | `config/registration.ts` | Business types, payment methods and form limits |
+| `config/names.ts` | How category, district and town names are compared: capitals, spaces and hyphens do not count |
+| `config/testimonials.ts` | The testimonials on the home page. These are labelled samples for the demo |
 | `legacy` | The old static entry page and server, kept for reference and not used |
 
 ## Good to know
@@ -56,7 +62,10 @@ To go live, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Limits:** 20 registrations an hour and 30 owner sign-ins in 15 minutes from one connection, and 5 wrong passwords lock an account for 15 minutes. Counters are in `ratelimits` and MongoDB removes them by itself.
 - **Logos** are kept in Cloudinary and uploaded by the server only, see [CLOUDINARY.md](CLOUDINARY.md). Until the three `CLOUDINARY_*` settings exist, the form says that logo upload is not available. `npm run test:logos` runs the offline tests.
 - **Location photos** are set under Admin > Locations: three photos for a town. Visitors who choose that town see them behind the home page hero (`src/hero.js`), and everyone else sees the normal hero. The chosen town is remembered in the browser.
-- **Samples** in `src/data.js` are fictional. They are labelled "Sample", have no phone numbers and always come after real listings.
+- **Only approved records are shown.** Lists that have nothing to show say so.
+- **The six testimonials on the home page are samples.** The people do not exist and each card says "Sample testimonial". They are not in the database and count towards no rating. Replace them with real ones, or remove them, before the real launch.
+- **A business in the wrong category** is moved under Admin > Businesses > the business > Category. Nothing else in its record changes.
+- **Vacancies** are posted by owners of approved businesses in their dashboard, up to 10 each, and shown on `/jobs`. People apply by phone or WhatsApp; the site stores no applications.
 - **Bookings and enquiries** open WhatsApp with a prepared message. The site does not store them.
-- **The business dashboard** shows the signed-in owner their own listing. Ranking, reviews, views and promotions stay empty until those features exist.
+- **The business dashboard** shows the signed-in owner their own listing. Ranking, reviews and views stay empty until those features exist.
 - **Not built yet:** password reset, email messages, and editing a listing from the dashboard.

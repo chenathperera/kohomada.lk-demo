@@ -1,3 +1,5 @@
+import { findName } from './names';
+
 /**
  * The built-in districts and towns. Search, registration and server validation all read this list.
  * More towns can be added under Admin > Locations. Town names must be unique across the country.
@@ -48,6 +50,10 @@ export const DISTRICT_OF: Record<string, string> = Object.fromEntries(
   Object.entries(DISTRICTS).flatMap(([district, towns]) => towns.map(town => [town, district])),
 );
 export const DISTRICT_NAMES = Object.keys(DISTRICTS);
+
+/** The listed spelling of a district or a town, in whatever style it was typed or saved. */
+export const districtNamed = (name: string | null | undefined) => findName(DISTRICT_NAMES, name);
+export const townNamed = (name: string | null | undefined) => findName(Object.keys(DISTRICT_OF), name);
 
 /** Used in web addresses and image folders. Two names with the same slug count as the same town. */
 export const slugOf = (town: string) => town.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
