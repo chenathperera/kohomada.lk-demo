@@ -13,7 +13,8 @@ Car Rental application's database, user, permissions, or configuration.
 ## Secure local production configuration
 
 `.env.local` remains the local development configuration (`kohomada_dev`).
-`.env.production.local` holds only the production `MONGODB_URI` and `AUTH_SECRET`.
+`.env.production.local` holds production `MONGODB_URI`, `AUTH_SECRET`, and optionally
+the three server-side `CLOUDINARY_*` variables described in [CLOUDINARY.md](CLOUDINARY.md).
 Both files are ignored by Git and excluded from Vercel CLI source uploads.
 
 A 48-byte random production `AUTH_SECRET` has been generated locally without
@@ -105,28 +106,16 @@ exact test records after Atlas becomes reachable again.
 
 ## Business logos (optional)
 
-Logos need file storage that outlives a request, so they are kept in Vercel Blob.
-Until a store is connected, registration works without logos and the form says so.
-
-1. In Vercel, open the Kohomada project, then **Storage > Create Storage > Blob**.
-2. Set the access to **Public**. It cannot be changed later.
-3. Connect the store to **Production** only. Vercel adds `BLOB_STORE_ID` and signs
-   the app in by itself, so there is no token to copy.
-4. Redeploy. The form checks for the store when the site is built.
-
-If logos still cannot be saved, update the connection, tick **Add a read-write token
-env var to this connection** and redeploy. The app works with either.
-
-The free Hobby plan includes 1 GB of storage and 2,000 uploads a month. Going over a
-limit blocks Blob for 30 days and does not create a bill. On a paid plan, check the
-[current prices](https://vercel.com/docs/vercel-blob/usage-and-pricing) first.
-
-Every logo is decoded, limited to 512 px and saved again as WebP, which removes
-hidden data such as photo locations. MongoDB stores only the logo's address.
+Logos are kept in Cloudinary, in the folder `kohomada/businesses`. Follow
+[CLOUDINARY.md](CLOUDINARY.md) in order: save the key, give it its folder, check
+it, then save the settings in Vercel. Until that is done, registration works
+without logos and the form says so. The settings take effect with the next
+deployment, which needs explicit approval.
 
 ## Collections
 
-The app creates `businessowners` (owner sign-in accounts) and `ratelimits`
+The app creates `businessowners` (owner sign-in accounts), `logouploads`
+(public IDs and durable logo cleanup timestamps), and `ratelimits`
 (request counters that expire by themselves) on first use, with their indexes.
 Existing `businesses` and `admins` records keep working and need no migration.
 
@@ -180,8 +169,11 @@ region. No separate backend service or admin deployment is needed.
 |---|---|---|---|
 | MONGODB_URI | Production only | .env.production.local | Secret |
 | AUTH_SECRET | Production only | .env.production.local | Secret |
+| CLOUDINARY_CLOUD_NAME | Production only | Cloudinary product environment | Secret |
+| CLOUDINARY_API_KEY | Production only | Cloudinary Settings > API Keys | Secret |
+| CLOUDINARY_API_SECRET | Production only | Cloudinary Settings > API Keys | Secret |
 
-Neither variable uses `NEXT_PUBLIC_`. Do not add Atlas/admin passwords as extra
+None of these variables uses `NEXT_PUBLIC_`. Do not add Atlas/admin passwords as extra
 Vercel variables: the admin password is stored only as a bcrypt hash in Atlas.
 Do not set NODE_ENV manually. Leave Preview and Development variables unset;
 production credentials must not be shared with previews. A separately authorized
@@ -215,9 +207,10 @@ before an intentional update. Do not use `vercel env list --json`, which can
 include readable values. Use no secret values in CLI arguments.
 See [Vercel environment variable guidance](https://vercel.com/docs/cli/env).
 
-Both required variables have been added to the confirmed existing project and
+The existing MongoDB and authentication variables have been added to the confirmed existing project and
 verified as Hidden Production Secrets. Preview and Development remain unset.
-The final production build and Atlas registration/approval/rejection verification
+Cloudinary variables must be configured separately using [CLOUDINARY.md](CLOUDINARY.md).
+The earlier production build and Atlas registration/approval/rejection verification
 passed; the verification run confirmed removal of its exact temporary records.
 
 After explicit deployment approval, deploy the reviewed commit and configured

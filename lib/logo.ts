@@ -1,42 +1,43 @@
 import 'server-only';
-import { del, put } from '@vercel/blob';
-import sharp from 'sharp';
+import { after } from 'next/server';
+import mongoose from 'mongoose';
 import { LOGO_MAX_BYTES } from '@/config/registration';
+import { connectToDatabase } from './mongodb';
+import { readLogo as decodeLogo } from './logo-image.mjs';
+import { createLogoStorage, logoStorageReady } from './logo-storage.mjs';
 
-/** Vercel sets these when a Blob store is connected to the project. Until then logos cannot be kept. */
-export const logoStorageReady = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+export { logoStorageReady };
+export type StoredLogo = { url: string; publicId: string };
 
-/**
- * Decodes the upload to prove it really is a PNG, JPG or WebP, then redraws it as a small WebP.
- * Redrawing removes hidden data such as photo locations. Returns null when it is not a usable image.
- */
-export async function readLogo(file: File): Promise<Buffer | null> {
-  if (!file.size || file.size > LOGO_MAX_BYTES) return null;
-  try {
-    const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 40_000_000 });
-    const { format } = await image.metadata();
-    if (!['png', 'jpeg', 'webp'].includes(format ?? '')) return null;
-    return await image.rotate().resize(512, 512, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
-  } catch {
-    return null;
-  }
+export const readLogo = (file: File): Promise<Buffer | null> => decodeLogo(file, LOGO_MAX_BYTES);
+
+async function storage() {
+  await connectToDatabase();
+  return createLogoStorage(mongoose.connection.db!, { later: task => after(task) });
 }
 
-// Slow storage must not hold up a registration, which is saved without its logo instead.
-const patience = () => AbortSignal.timeout(5_000);
-
-/** Stores the logo and returns its address, or null when it could not be stored. */
-export async function saveLogo(image: Buffer): Promise<string | null> {
-  if (!logoStorageReady()) return null;
-  try {
-    const { url } = await put('business-logos/logo.webp', image, {
-      access: 'public', addRandomSuffix: true, contentType: 'image/webp', abortSignal: patience(),
-    });
-    return url;
-  } catch {
-    console.error('[logo] The logo could not be stored. Check the Blob store connected to this project.');
-    return null;
-  }
+export async function saveLogo(image: Buffer): Promise<StoredLogo | null> {
+  return (await storage()).save(image);
 }
 
-export const deleteLogo = (url: string) => del(url, { abortSignal: patience() }).catch(() => console.error('[logo] An unused logo could not be deleted.'));
+/** Runs once the visitor has the answer. The persistent reservation keeps failed cleanup retryable. */
+export function deleteLogo(publicId: string): void {
+  after(async () => {
+    try {
+      await (await storage()).discard(publicId);
+    } catch {
+      console.error('[logo] Cleanup deferred. Run the logo cleanup command to retry.');
+    }
+  });
+}
+
+/** Best effort after registrations; durable records survive process termination and retries. */
+export async function cleanupLogos(): Promise<void> {
+  if (!logoStorageReady()) return;
+  try {
+    const result = await (await storage()).sweep({ apply: true, limit: 1 });
+    if (result.failed) console.error('[logo] Cleanup deferred. Run the logo cleanup command to retry.');
+  } catch {
+    console.error('[logo] Cleanup deferred. Run the logo cleanup command to retry.');
+  }
+}

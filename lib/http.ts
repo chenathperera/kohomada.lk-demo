@@ -83,7 +83,8 @@ export async function readForm<T>(request: Request, schema: ZodType<T>, fileFiel
   if (file !== null && (typeof file === 'string' || file.size > maxFileBytes)) {
     return { response: fail(400, 'invalid', 'The file is not valid.', [fileField]) };
   }
-  return { data, file: file && file.size ? file : null };
+  // An explicitly supplied empty file must be rejected by image validation, not silently omitted.
+  return { data, file };
 }
 
 /** Keep driver errors, connection strings, and submitted data out of server logs. */

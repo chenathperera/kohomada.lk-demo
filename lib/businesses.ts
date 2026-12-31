@@ -5,6 +5,7 @@ import { BusinessOwner, type BusinessOwnerRecord } from '@/models/BusinessOwner'
 import { hashPassword } from './credentials';
 import { connectToDatabase } from './mongodb';
 import type { Registration } from './validation';
+import type { StoredLogo } from './logo';
 
 const PUBLIC_LIMIT = 500;
 export const ADMIN_PAGE_SIZE = 50;
@@ -90,7 +91,7 @@ export async function findRegistrationProblem({ email, name, phone, town }: Regi
  * Saves the owner account and the business, always as pending. The account goes first because its
  * unique email decides between two requests sent at once; it is removed again if the business cannot be saved.
  */
-export async function registerBusiness(registration: Registration, logoUrl: string | null): Promise<{ id: string } | { problem: RegistrationProblem }> {
+export async function registerBusiness(registration: Registration, logo: StoredLogo | null): Promise<{ id: string } | { problem: RegistrationProblem }> {
   const { ownerName, email, password, ...details } = registration;
   const passwordHash = await hashPassword(password);
   await connectToDatabase();
@@ -104,7 +105,7 @@ export async function registerBusiness(registration: Registration, logoUrl: stri
     throw error;
   }
   try {
-    await Business.create({ _id: businessId, formData: { ...details, logoUrl }, status: 'pending' });
+    await Business.create({ _id: businessId, formData: { ...details, logoUrl: logo?.url ?? null, logoPublicId: logo?.publicId ?? null }, status: 'pending' });
   } catch (error) {
     await BusinessOwner.deleteOne({ businessId }).catch(() => {});
     throw error;
