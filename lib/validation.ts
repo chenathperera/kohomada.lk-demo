@@ -108,7 +108,7 @@ const promotionSchema = z.strictObject({
 });
 
 export const ownerProfileUpdateSchema = z.strictObject({
-  profileImage: optional(imageRef),
+  profileImage: imageRef.nullable().optional(),
   socialLinks: z.strictObject({
     facebook: optional(website),
     instagram: optional(website),

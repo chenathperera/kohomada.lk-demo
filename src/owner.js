@@ -15,7 +15,7 @@ const ERROR_KEYS = {
   password: 'errPassword', phone: 'regPhoneError', district: 'errDistrict', town: 'errTown', address: 'regAddressError', website: 'errWebsite',
 };
 
-export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal, showView, showHome, openListing, chosenTown }) {
+export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal, showView, showHome, openListing, syncListing, chosenTown }) {
   const readHint = () => { try { return localStorage.getItem(hintKey); } catch { return null; } };
   const saveHint = value => { try { localStorage.setItem(hintKey, value); } catch { /* storage is unavailable, keep going */ } syncLoginButtons(); };
   const syncLoginButtons = () => $$('.auth-pill, .nav-auth-mobile').forEach(button => { button.hidden = readHint() === 'signed-in'; });
@@ -452,6 +452,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     }, 60);
     if (status === 200 && body.business) {
       business = body.business;
+      syncListing?.(business);
       renderDashboard();
       toast(successMsg);
       return true;

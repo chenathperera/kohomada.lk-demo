@@ -769,7 +769,7 @@ function renderProfilePage(b) {
       ] : [
         ['overview', t('tabOverview')],
         ...(b.photos?.length ? [['photos', `${t('tabPhotos')} (${b.photos.length})`]] : []),
-        ...(b.promotions?.length ? [['offers', `${t('tabOffers')} (${b.promotions.length})`]] : []),
+        ['offers', b.promotions?.length ? `${t('dashPromos')} (${b.promotions.length})` : t('dashPromos')],
       ]).map(([id, label]) => `<button role="tab" aria-selected="${activeProfileTab === id}" class="${activeProfileTab === id ? 'tab-active' : ''}" data-ptab="${id}">${label}</button>`).join('')}
     </nav>
 
@@ -917,18 +917,21 @@ function renderProfileTabContent(b, allReviews) {
     </section>`;
   }
   if (activeProfileTab === 'offers') {
-    if (!b.sample && b.promotions?.length) {
+    if (!b.sample) {
+      const promos = b.promotions || [];
       return `<section class="profile-panel">
-        <h2>Offers &amp; promotions</h2>
-        <div class="public-promo-grid">${b.promotions.map(p => `<article class="public-promo-card">
-          ${p.bannerUrl ? `<img class="public-promo-banner" loading="lazy" src="${esc(p.bannerUrl)}" alt="${esc(p.title)}">` : ''}
-          <div class="public-promo-copy">
-            ${p.badge ? `<span class="dash-promo-badge">${esc(p.badge)}</span>` : ''}
-            <h3>${esc(p.title)}</h3>
-            ${p.note ? `<p>${esc(p.note)}</p>` : ''}
-            ${b.whatsapp ? `<a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b, `Hi ${b.name}, I saw your offer "${p.title}" on Kohomada.lk.`)}">${icon('whatsapp')} Claim via WhatsApp</a>` : ''}
-          </div>
-        </article>`).join('')}</div>
+        <h2>${esc(t('dashPromos'))}</h2>
+        ${promos.length
+          ? `<div class="public-promo-grid">${promos.map(p => `<article class="public-promo-card">
+              ${p.bannerUrl ? `<img class="public-promo-banner" loading="lazy" src="${esc(p.bannerUrl)}" alt="${esc(p.title)}">` : ''}
+              <div class="public-promo-copy">
+                ${p.badge ? `<span class="dash-promo-badge">${esc(p.badge)}</span>` : ''}
+                <h3>${esc(p.title)}</h3>
+                ${p.note ? `<p>${esc(p.note)}</p>` : ''}
+                ${b.whatsapp ? `<a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b, `Hi ${b.name}, I saw your promotion "${p.title}" on Kohomada.lk.`)}">${icon('whatsapp')} Claim via WhatsApp</a>` : ''}
+              </div>
+            </article>`).join('')}</div>`
+          : `<p>No active promotions listed right now.</p>`}
       </section>`;
     }
     return `<section class="profile-panel">
@@ -1372,16 +1375,21 @@ function showView(name) {
 function showCustomer() {
   if (customerHome.hidden) showView('home'); else closeMenu();
 }
+function syncListing(record) {
+  const listing = toListing(record);
+  const idx = businesses.findIndex(b => b.id === record.id);
+  if (idx >= 0) businesses[idx] = listing; else businesses.unshift(listing);
+  renderBusinesses();
+  renderOffers();
+}
 const owner = initOwner({
   $, $$, esc, t, catLabel, hoursText, toast, openModal, showView,
   showHome: showCustomer,
   chosenTown: () => townSelect.value,
+  syncListing,
   /** Syncs the owner's latest saved listing (including photos, social links & promotions) before opening it. */
   openListing(record) {
-    const listing = toListing(record);
-    const idx = businesses.findIndex(b => b.id === record.id);
-    if (idx >= 0) businesses[idx] = listing; else businesses.unshift(listing);
-    renderBusinesses();
+    syncListing(record);
     openProfile(record.id);
   },
 });
@@ -1513,15 +1521,35 @@ function readDiscount(offer = '') {
 }
 function renderOffers() {
   const rail = $('#offersRail'), photos = new Set();
-  const offers = samples.map(b => ({ b, discount: readDiscount(b.offer) })).filter(item => item.discount)
+  const realPromos = businesses.filter(b => !b.sample && b.promotions?.length).flatMap(b =>
+    b.promotions.map(p => ({
+      b,
+      real: true,
+      heading: p.badge || p.title,
+      detail: p.badge ? [p.title, p.note].filter(Boolean).join(' · ') : (p.note || b.name),
+      mediaHtml: p.bannerUrl
+        ? `<div class="photo"><img loading="lazy" src="${esc(p.bannerUrl)}" alt="${esc(p.title)}"></div>`
+        : photo(b, 640),
+    }))
+  );
+  const sampleOffers = samples.map(b => ({ b, discount: readDiscount(b.offer) })).filter(item => item.discount)
     .sort((x, y) => y.discount.size - x.discount.size)
-    .filter(({ b }) => !photos.has(b.img) && photos.add(b.img)).slice(0, 6);
-  $('#offers').hidden = !offers.length;
-  rail.innerHTML = offers.map(({ b, discount }, i) => `<li class="offer-banner" style="--offer-i:${i}">
-    <div class="offer-banner-copy"><h3>${esc(t('offerAmount').replace('{amount}', discount.amount))}</h3><p>${esc(discount.detail)}</p>
-      <small>${esc(t('sample'))} · ${esc(b.name)}, ${esc(townOf(b))}</small>
-      <button class="btn" data-offer="${esc(b.id)}" aria-label="${esc(t('offerView'))}: ${esc(b.name)}">${esc(t('offerView'))}</button></div>
-    ${photo(b, 640)}</li>`).join('');
+    .filter(({ b }) => !photos.has(b.img) && photos.add(b.img))
+    .slice(0, Math.max(0, 6 - realPromos.length))
+    .map(({ b, discount }) => ({
+      b,
+      real: false,
+      heading: t('offerAmount').replace('{amount}', discount.amount),
+      detail: discount.detail,
+      mediaHtml: photo(b, 640),
+    }));
+  const cards = [...realPromos, ...sampleOffers];
+  $('#offers').hidden = !cards.length;
+  rail.innerHTML = cards.map((item, i) => `<li class="offer-banner" style="--offer-i:${i}">
+    <div class="offer-banner-copy"><h3>${esc(item.heading)}</h3><p>${esc(item.detail)}</p>
+      <small>${item.real ? '' : `${esc(t('sample'))} · `}${esc(item.b.name)}, ${esc(townOf(item.b))}</small>
+      <button class="btn" data-offer="${esc(item.b.id)}" aria-label="${esc(t('offerView'))}: ${esc(item.b.name)}">${esc(t('offerView'))}</button></div>
+    ${item.mediaHtml}</li>`).join('');
   $$('[data-offer]', rail).forEach(button => button.onclick = () => openProfile(button.dataset.offer, 'offers'));
   syncOfferArrows();
 }
@@ -1650,5 +1678,6 @@ fetch('/api/businesses', { cache: 'no-store' })
   .then(({ businesses: approved }) => {
     businesses.unshift(...approved.map(toListing));
     renderBusinesses();
+    renderOffers();
   })
   .catch(error => { console.warn('Approved businesses could not load', error); toast(t('loadFailed')); });
