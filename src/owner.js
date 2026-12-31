@@ -344,6 +344,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
       business = body.business;
       saveHint('signed-in');
       renderDashboard();
+      setDashTab(activeDashTab);
       showView('dashboard');
     } else if (status === 401) {
       business = null;
@@ -613,13 +614,31 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     showHome();
     toast(t('signedOut'));
   };
+  let activeDashTab = 'overview';
+  function setDashTab(tab) {
+    activeDashTab = tab || 'overview';
+    $$('.dash-nav a').forEach(link => {
+      const linkTab = (link.getAttribute('href') || '').replace(/^#dash-/, '');
+      link.classList.toggle('dash-active', linkTab === activeDashTab);
+    });
+    $$('#dash-overview [data-dash-tabs]').forEach(panel => {
+      const tabs = (panel.dataset.dashTabs || '').split(/\s+/).filter(Boolean);
+      panel.hidden = !tabs.includes(activeDashTab);
+    });
+    $$('#dash-overview .dash-panels').forEach(row => {
+      const visibleCount = [...row.children].filter(child => !child.hidden).length;
+      row.hidden = visibleCount === 0;
+      row.classList.toggle('dash-panels-single', visibleCount === 1);
+    });
+  }
+
   $$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
     event.preventDefault();
-    const target = link.getAttribute('href');
-    $$('.dash-nav a').forEach(item => item.classList.toggle('dash-active', item === link));
-    if (target === '#dash-overview') window.scrollTo({ top: 0, behavior: 'smooth' });
-    else $(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const tab = (link.getAttribute('href') || '').replace(/^#dash-/, '');
+    setDashTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
+  setDashTab('overview');
 
   $$('[data-open-dashboard]').forEach(button => button.onclick = openDashboard);
   $$('[data-open-login]').forEach(button => button.onclick = () => openLogin());

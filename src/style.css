@@ -2756,6 +2756,8 @@ html[lang="si"] .register-view h1 { font-size: clamp(23px, 3vw, 32px); line-heig
 .doctor-reg-head p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 
 /* ---------- Business Dashboard: Profile, Social Links, Gallery & Promotions ---------- */
+#dash-overview [hidden], .dash-panels[hidden] { display: none !important; }
+.dash-panels.dash-panels-single { grid-template-columns: 1fr; }
 .dash-editor-panel { display: grid; gap: 20px; }
 .dash-subblock { padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
 .dash-subblock h4 { margin: 0; font-size: 15px; color: var(--ink); }

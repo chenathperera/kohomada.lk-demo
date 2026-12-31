@@ -479,21 +479,21 @@
             <a href="#dash-promos"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg> <span data-i18n="dashPromos">Promotions</span></a>
             <a href="#dash-profile"><svg class="i" aria-hidden="true"><use href="#i-store"/></svg> <span data-i18n="dashMyBiz">My business</span></a>
           </nav>
-          <div class="dash-plan"><b id="dashCompTitle"></b><div class="bar"><i id="dashCompBar"></i></div><p data-i18n="dashProfileHint">Editing your details here is not available yet.</p><button id="completeProfile" data-i18n="dashCompleteBtn">View your details</button></div>
+          <div class="dash-plan"><b id="dashCompTitle"></b><div class="bar"><i id="dashCompBar"></i></div><p data-i18n="dashProfileHint">Add your profile image, social links, photos &amp; promotions in My business.</p><button id="completeProfile" data-i18n="dashCompleteBtn">View your details</button></div>
         </aside>
         <div class="dash-content" id="dash-overview">
-          <div class="metric-grid">
+          <div class="metric-grid" data-dash-tabs="overview">
             <article class="metric-card metric-lead"><h2 data-i18n="dashRankTitle">Local rank</h2><div class="metric-main">—</div><p data-i18n="dashRankNone">Ranking has not started yet</p></article>
             <article class="metric-card"><h2 data-i18n="dashScoreTitle">Kohomada score</h2><div class="metric-main">—</div><p data-i18n="dashScoreNone">Starts once reviews open</p></article>
             <article class="metric-card"><h2 data-i18n="dashViewsTitle">Profile views</h2><div class="metric-main">—</div><p data-i18n="dashViewsNone">Not measured yet</p></article>
             <article class="metric-card"><h2 data-i18n="dashEnquiriesTitle">Customer enquiries</h2><div class="metric-main">—</div><p data-i18n="dashEnquiriesNone">Sent straight to your phone</p></article>
           </div>
           <div class="dash-panels">
-            <article class="dash-panel" id="dash-performance">
+            <article class="dash-panel" id="dash-performance" data-dash-tabs="overview performance">
               <h3 data-i18n="dashRankHeading">Your local ranking</h3><p data-i18n="dashRankSub">Rank in your local category. Higher on the chart is better.</p>
               <div class="chart-area chart-empty" data-i18n="dashRankEmpty">Your ranking will appear here once rankings start.</div>
             </article>
-            <article class="dash-panel" id="dash-reviews">
+            <article class="dash-panel" id="dash-reviews" data-dash-tabs="overview reviews">
               <h3 data-i18n="dashReviewsTitle">Customer reviews</h3>
               <div class="review-score"><strong>—</strong><div><span class="stars" style="--fill:0%" aria-hidden="true"></span><small data-i18n="dashNoReviews">No reviews yet</small></div></div>
               <div class="review-bars" aria-hidden="true"><div><span>5 star</span><div class="bar"><i></i></div><span>0</span></div><div><span>4 star</span><div class="bar"><i></i></div><span>0</span></div><div><span>3 star</span><div class="bar"><i></i></div><span>0</span></div><div><span>1–2 star</span><div class="bar"><i></i></div><span>0</span></div></div>
@@ -501,21 +501,21 @@
             </article>
           </div>
           <div class="dash-panels">
-            <article class="dash-panel" id="dash-assistant">
+            <article class="dash-panel" id="dash-assistant" data-dash-tabs="overview assistant">
               <div class="assistant-title"><div><h3 data-i18n="dashMovesTitle">Your next best moves</h3><p data-i18n="dashMovesSub">Small steps that can make a real difference.</p></div><button class="icon-btn" id="refreshTips" aria-label="Refresh recommendations"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
               <div class="task-list" id="taskList"></div>
               <div class="weekly-progress"><span data-i18n="dashProgress">Progress</span><b id="taskCount"></b><div class="bar"><i id="taskProgress"></i></div></div>
             </article>
-            <article class="dash-panel tip-panel"><h3 data-i18n="dashPromoTitle">No active promotion yet</h3><p data-i18n="dashPromoNone">Promotions are not open yet. Your public page is live now.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn btn-purple" id="openPublicProfile" data-i18n="dashPublicPage">View public page</button></div></article>
+            <article class="dash-panel tip-panel" data-dash-tabs="overview"><h3 data-i18n="dashPromoTitle">No active promotion yet</h3><p data-i18n="dashPromoNone">Promotions are not open yet. Your public page is live now.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn btn-purple" id="openPublicProfile" data-i18n="dashPublicPage">View public page</button></div></article>
           </div>
-          <article class="dash-panel leads-panel" id="dash-bookings">
+          <article class="dash-panel leads-panel" id="dash-bookings" data-dash-tabs="bookings" hidden>
             <div class="assistant-title"><div><h3 data-i18n="dashBookingsTitle">Upcoming bookings &amp; appointments</h3><p data-i18n="dashBookingsSub">Booking requests arrive as WhatsApp messages on your phone, so they are not listed here.</p></div></div>
           </article>
-          <article class="dash-panel leads-panel" id="dash-leads">
+          <article class="dash-panel leads-panel" id="dash-leads" data-dash-tabs="leads" hidden>
             <div class="assistant-title"><div><h3 data-i18n="dashLeadsTitle">Customer enquiries &amp; quotes</h3><p data-i18n="dashLeadsSub">Customers call you or message you on WhatsApp, so enquiries are not listed here.</p></div></div>
           </article>
 
-          <article class="dash-panel dash-editor-panel" id="dash-promos">
+          <article class="dash-panel dash-editor-panel" id="dash-promos" data-dash-tabs="promos" hidden>
             <div class="assistant-title">
               <div>
                 <h3>Promotion Banners &amp; Offers</h3>
@@ -544,7 +544,7 @@
             <div class="dash-promo-list" id="dashPromoList"></div>
           </article>
 
-          <article class="dash-panel dash-editor-panel" id="dash-profile">
+          <article class="dash-panel dash-editor-panel" id="dash-profile" data-dash-tabs="profile" hidden>
             <div class="assistant-title">
               <div>
                 <h3>My Business Profile, Social Links &amp; Photos</h3>
