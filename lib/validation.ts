@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { REGISTRATION_CATEGORIES } from '@/config/categories';
-import { DISTRICT_OF } from '@/config/locations';
+import { DISTRICT_NAMES, DISTRICT_OF, HERO_IMAGE_COUNT } from '@/config/locations';
 import { BUSINESS_TYPES, DESCRIPTION_MAX, DOCTOR_SPECIALTIES, HEALTH_PROVIDER_TYPES, PASSWORD_MIN, PAYMENT_METHODS } from '@/config/registration';
 import { DAYS } from './hours';
 import { normalizePhone } from './phone';
@@ -34,6 +34,14 @@ const password = z.string().min(PASSWORD_MIN)
   // bcrypt ignores everything after 72 bytes.
   .refine(value => new TextEncoder().encode(value).length <= 72, 'Use a shorter password.')
   .refine(value => !COMMON_PASSWORDS.has(value.toLowerCase()) && new Set(value).size > 3, 'This password is too easy to guess.');
+
+/** Starts with an English letter, because the web address and image folder are made from the name. */
+const TOWN_NAME = /^[A-Za-z][A-Za-z\d .'()-]*$/;
+const townName = text(2, 40).pipe(z.string().regex(TOWN_NAME));
+/** Towns that are not built in may have been added in the admin panel. The registration route checks those. */
+const inDistrict = (town: unknown, district: unknown) => Object.hasOwn(DISTRICT_OF, String(town))
+  ? DISTRICT_OF[String(town)] === district
+  : TOWN_NAME.test(String(town)) && DISTRICT_NAMES.includes(String(district));
 
 /** Step 1 of the registration form. */
 const businessFields = {
@@ -73,7 +81,7 @@ export const registrationSchema = z.strictObject({
   town: z.string().max(40),
   address: text(2, 120),
   website: optional(website),
-}).refine(value => Object.hasOwn(DISTRICT_OF, String(value?.town)) && DISTRICT_OF[value.town] === value.district, { path: ['town'], message: 'Choose a town in this district.', when: () => true })
+}).refine(value => inDistrict(value?.town, value?.district), { path: ['town'], message: 'Choose a town in this district.', when: () => true })
   .superRefine((value, ctx) => {
     if (value.category !== 'Doctors & Health') return;
     if (!value.healthProviderType) {
@@ -89,6 +97,17 @@ export const registrationSchema = z.strictObject({
   });
 
 export type Registration = z.infer<typeof registrationSchema>;
+
+export const heroImageSchema = z.strictObject({ town: townName });
+
+/** The Add and Edit Location forms. `images` holds the public IDs of uploaded images, in display order. */
+export const locationSchema = z.strictObject({
+  district: z.string().refine(value => DISTRICT_NAMES.includes(value)),
+  town: townName,
+  images: z.array(z.string().max(200)).max(HERO_IMAGE_COUNT).refine(ids => new Set(ids).size === ids.length),
+  isActive: z.boolean(),
+}).refine(value => !value.isActive || value.images.length === HERO_IMAGE_COUNT, { path: ['images'], message: 'An active location needs all its images.' });
+export type LocationInput = z.infer<typeof locationSchema>;
 
 export const statusChangeSchema = z.strictObject({ status: z.enum(['approved', 'rejected']) });
 

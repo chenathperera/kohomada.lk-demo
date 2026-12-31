@@ -1,16 +1,16 @@
-// Gives the website's Cloudinary key access to the folder kohomada/businesses, and to nothing else.
+// Gives the website's Cloudinary key access to its two image folders, and to nothing else.
 // Cloudinary's own website cannot do this for a key, only its Admin API can, called with a Master Admin key.
 // That key arrives from the masked dialog through stdin, stays in memory, and is never saved or printed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { parseEnv } from 'node:util';
-import { LOGO_FOLDER } from '../lib/logo-storage.mjs';
+import { LOCATION_FOLDER, LOGO_FOLDER } from '../lib/logo-storage.mjs';
 
-/** The only folder role that may also delete images, which the cleanup of unused logos needs. */
+/** The only folder role that may also delete images, which the cleanup of unused ones needs. */
 export const FOLDER_ROLE = 'cld::role::folder::manager';
 
-export async function giveFolderAccess({ cloudName, adminKey, adminSecret, appKey, request = fetch, pause = 1000 }) {
+export async function giveFolderAccess({ cloudName, adminKey, adminSecret, appKey, target = LOGO_FOLDER, request = fetch, pause = 1000 }) {
   if (!appKey) throw new Error('Save the website\'s own Cloudinary key first.');
   if (adminKey === appKey) throw new Error('This is the website\'s own key. Enter a Master Admin key instead.');
   const token = Buffer.from(`${adminKey}:${adminSecret}`).toString('base64');
@@ -36,15 +36,15 @@ export async function giveFolderAccess({ cloudName, adminKey, adminSecret, appKe
   }
 
   // Looks only inside "kohomada", so folders of other projects are never read.
-  const find = async () => (await call('GET', `folders/${LOGO_FOLDER.split('/')[0]}?max_results=500`))
-    ?.folders?.find(folder => folder.path === LOGO_FOLDER);
+  const find = async () => (await call('GET', `folders/${target.split('/')[0]}?max_results=500`))
+    ?.folders?.find(folder => folder.path === target);
   let folder = await find();
   const created = !folder;
   if (created) {
-    await call('POST', `folders/${LOGO_FOLDER}`);
+    await call('POST', `folders/${target}`);
     for (let attempt = 0; attempt < 5 && !(folder = await find()); attempt++) await wait(pause);
   }
-  if (!folder?.external_id) throw new Error(`The folder ${LOGO_FOLDER} was not found after creating it. Try again in a minute.`);
+  if (!folder?.external_id) throw new Error(`The folder ${target} was not found after creating it. Try again in a minute.`);
 
   const sharing = `folder_operations/invite/${folder.external_id}`;
   const allowed = async () => ((await call('GET', sharing))?.shared_with ?? [])
@@ -69,14 +69,19 @@ async function main() {
     if (dryRun) {
       report.message = 'Dialog check passed. Cloudinary was not contacted.';
     } else {
-      const { created, already } = await giveFolderAccess({
-        cloudName: entered.CLOUDINARY_CLOUD_NAME,
-        adminKey: entered.CLOUDINARY_API_KEY,
-        adminSecret: entered.CLOUDINARY_API_SECRET,
-        appKey: saved.CLOUDINARY_API_KEY,
-      });
-      report.message = already ? `The website's key already had access to ${LOGO_FOLDER}.`
-        : `The website's key now has access to ${LOGO_FOLDER} only.${created ? ' The folder was created.' : ''}`;
+      const done = [];
+      for (const target of [LOGO_FOLDER, LOCATION_FOLDER]) {
+        const { created, already } = await giveFolderAccess({
+          target,
+          cloudName: entered.CLOUDINARY_CLOUD_NAME,
+          adminKey: entered.CLOUDINARY_API_KEY,
+          adminSecret: entered.CLOUDINARY_API_SECRET,
+          appKey: saved.CLOUDINARY_API_KEY,
+        });
+        done.push(already ? `The website's key already had access to ${target}.`
+          : `The website's key now has access to ${target}.${created ? ' The folder was created.' : ''}`);
+      }
+      report.message = done.join(' ');
     }
     report.state = 'completed';
     console.log(report.message);

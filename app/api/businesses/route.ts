@@ -1,7 +1,9 @@
 import { after } from 'next/server';
+import { DISTRICT_OF } from '@/config/locations';
 import { LOGO_MAX_BYTES } from '@/config/registration';
 import { findRegistrationProblem, listApproved, registerBusiness, type RegistrationProblem } from '@/lib/businesses';
 import { fail, json, readForm, serverError } from '@/lib/http';
+import { isAddedTown } from '@/lib/locations';
 import { cleanupLogos, deleteLogo, readLogo, saveLogo } from '@/lib/logo';
 import { withinLimit } from '@/lib/rate-limit';
 import { registrationSchema } from '@/lib/validation';
@@ -30,6 +32,9 @@ export async function POST(request: Request) {
       return fail(429, 'too_many', 'Too many registrations from this connection. Please try again in an hour.');
     }
     after(cleanupLogos);
+    if (!Object.hasOwn(DISTRICT_OF, data.town) && !(await isAddedTown(data.town, data.district))) {
+      return fail(400, 'invalid', 'Choose a town in this district.', ['town']);
+    }
     const problem = await findRegistrationProblem(data);
     if (problem) return fail(409, problem, PROBLEMS[problem]);
 

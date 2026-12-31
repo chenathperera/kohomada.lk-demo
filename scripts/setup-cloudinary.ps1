@@ -1,6 +1,6 @@
 # Masked entry of Cloudinary credentials. Values go to a local script through stdin and are never printed.
 #   no switch       saves the website's own key in .env.local and .env.production.local
-#   -FolderAccess   uses a Master Admin key once, to give the website's key access to its logo folder
+#   -FolderAccess   uses a Master Admin key once, to give the website's key access to its image folders
 #   -SelfTest       tries the dialog with dummy values and changes nothing
 param([switch]$SelfTest, [switch]$FolderAccess)
 $ErrorActionPreference = 'Stop'
@@ -8,7 +8,7 @@ Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 if ($FolderAccess) {
-  $title = 'Kohomada.lk - give the website its logo folder'
+  $title = 'Kohomada.lk - give the website its image folders'
   $explanation = 'Enter a Master Admin key of this Cloudinary account. It is used once, to give the key kohomada-lk access to the folder kohomada/businesses only. It is not saved, and no other key, folder or image is changed. Do not paste credentials into chat.'
   $captions = @('Cloud name', 'Admin API key (masked)', 'Admin API secret (masked)')
   $action = 'Give folder access'

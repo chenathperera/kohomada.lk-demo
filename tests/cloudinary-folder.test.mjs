@@ -16,8 +16,9 @@ function cloud({ folders = [], roles = [], refuse, lose } = {}) {
     if (path === 'folders/kohomada' && method === 'GET') {
       return folders.length ? reply({ folders }) : reply({ error: { message: "Can't find folder" } }, 404);
     }
-    if (path === 'folders/kohomada/businesses' && method === 'POST') {
-      folders.push({ name: 'businesses', path: 'kohomada/businesses', external_id: 'folder-id' });
+    const created = /^folders\/(kohomada\/(businesses|locations))$/.exec(path);
+    if (created && method === 'POST') {
+      folders.push({ name: created[2], path: created[1], external_id: 'folder-id' });
       return reply({ success: true });
     }
     if (path === 'folder_operations/invite/folder-id') {
@@ -39,6 +40,12 @@ test('a missing folder is created and only that folder is shared, with only the 
     { method: 'POST', path: 'folders/kohomada/businesses', body: undefined },
     { method: 'POST', path: 'folder_operations/invite/folder-id', body: { principal: { id: keys.appKey, type: 'apiKey' }, operation: 'add', roles: ['cld::role::folder::manager'] } },
   ]);
+});
+
+test('the folder for location photos is handled the same way', async () => {
+  const { calls, request } = cloud({ folders: folder().slice(0, 1) });
+  assert.deepEqual(await giveFolderAccess({ ...keys, request, target: 'kohomada/locations' }), { created: true, already: false });
+  assert.deepEqual(calls.filter(call => call.method !== 'GET').map(call => call.path), ['folders/kohomada/locations', 'folder_operations/invite/folder-id']);
 });
 
 test('an existing folder is not created again', async () => {
