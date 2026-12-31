@@ -1,31 +1,54 @@
-# Kohomada.lk local discovery demo
+# Kohomada.lk
 
-A responsive concept homepage for discovering fictional local businesses in Sri Lanka. The supplied Kohomada illustration is used as the brand image and hero artwork.
+A local business directory for Sri Lanka, starting in Weliweriya. The public site, API and admin panel are one Next.js app.
 
-## Run locally
+The workflow: a business registers, it is saved as **pending**, an admin approves or rejects it, and approved businesses appear on the site.
 
-Requires Node.js 20 or later. No package installation is required.
+## Run it locally
+
+You need Node.js 22.x and MongoDB running on your computer.
 
 ```bash
-npm start
+npm install
 ```
 
-Open http://localhost:4173. Run `npm run build` for JavaScript syntax checks.
+Copy `.env.example` to `.env.local` and fill in both values. Then create your admin account and start the site:
 
-## Demo interactions
+```bash
+npm run create-admin
+npm run dev
+```
 
-- Choose a town and browse the sample local directory.
-- Search by business, category, service, or town with autocomplete and saved recent queries.
-- Filter by town/category and sort by organic rank or distance.
-- Switch between list, interactive OSM map, and desktop split layouts. Numbered Leaflet markers open fictional business details and Google Maps directions.
-- Use browser location to calculate distances. If permission is denied, choose a town manually.
-- Pick a map coordinate when adding a locally stored fictional business listing.
-- Save favourites in browser local storage.
-- Open demo information dialogs from business and owner actions.
-- Resize the browser to view mobile navigation and card layouts.
+- Website: http://localhost:4000
+- Admin panel: http://localhost:4000/admin
 
-Business listings, images and review counts are fictional sample content. The React Leaflet modules are loaded through an import map from esm.sh. Their module source, Leaflet stylesheet, OSM map tiles, Unsplash images and Google Fonts need an internet connection. OSM tile attribution is shown on the map. The supplied logo illustration is served locally from `public/kohomada-brand.png`.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the site for development |
+| `npm run build` and `npm start` | Builds and runs the production version |
+| `npm run lint` and `npm run typecheck` | Check the code |
+| `npm run create-admin` | Creates an admin, or resets the password of an existing one |
+| `npm run create-admin:production` | Creates the Atlas admin with hidden local password input |
 
-## Deployment
+To go live, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 
-The root `vercel.json` provides an SPA-style fallback to `index.html`. Import the project directory into Vercel and deploy as a static site.
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `src/site.html`, `src/*.js`, `src/*.css` | The public site: the original markup, scripts and styles |
+| `app/(public)` | The page that serves the public site |
+| `app/admin`, `components/admin` | Admin panel |
+| `app/api` | API routes |
+| `lib`, `models` | Database, validation, sign-in and data models |
+| `config/locations.ts` | Towns and the default town. Add a town here to support it everywhere |
+| `config/categories.ts` | Categories accepted on the registration form |
+| `legacy` | The old static entry page and server, kept for reference and not used |
+
+## Good to know
+
+- **Registration fields** are defined once in `lib/validation.ts`. The server rejects anything else.
+- **Public fields** are listed in `formFields` in `lib/businesses.ts`. New fields stay private until added there.
+- **Samples** in `src/data.js` are fictional. They are labelled "Sample", have no phone numbers and always come after real listings.
+- **Bookings and enquiries** open WhatsApp with a prepared message. The site does not store them.
+- **The business dashboard** on the public site is a preview that uses sample data only.
