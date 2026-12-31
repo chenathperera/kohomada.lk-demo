@@ -1,45 +1,115 @@
 import 'server-only';
-import { Business, BUSINESS_STATUSES, type BusinessRecord, type BusinessStatus } from '@/models/Business';
+import { Types } from 'mongoose';
+import { Business, BUSINESS_STATUSES, type BusinessDetails, type BusinessRecord, type BusinessStatus } from '@/models/Business';
+import { BusinessOwner, type BusinessOwnerRecord } from '@/models/BusinessOwner';
+import { hashPassword } from './credentials';
 import { connectToDatabase } from './mongodb';
-import type { RegistrationData } from './validation';
+import type { Registration } from './validation';
 
 const PUBLIC_LIMIT = 500;
 export const ADMIN_PAGE_SIZE = 50;
 
-export type AdminBusiness = RegistrationData & {
-  id: string;
+export type PublicBusiness = { id: string } & Pick<BusinessDetails, 'name' | 'category' | 'phone' | 'address' | 'town'>
+  & Required<Pick<BusinessDetails, 'location' | 'yearEstablished' | 'hours' | 'payments' | 'description' | 'website' | 'logoUrl'>>;
+export type OwnerContact = { name: string; email: string };
+/** Everything a review needs. The password hash is never read for this. */
+export type AdminBusiness = PublicBusiness & {
+  district: string | null;
+  businessType: string | null;
+  brNumber: string | null;
+  owner: OwnerContact | null;
   status: BusinessStatus;
   createdAt: string;
   updatedAt: string;
 };
-export type PublicBusiness = RegistrationData & { id: string };
 export type StatusCounts = Record<BusinessStatus | 'total', number>;
 
 /** Copies named fields only, so anything added to formData later stays private by default. */
-function formFields({ formData: f }: BusinessRecord): RegistrationData {
-  return { name: f.name, category: f.category, phone: f.phone, address: f.address, town: f.town, location: f.location ?? null };
-}
-
-const toPublic = (record: BusinessRecord): PublicBusiness => ({ id: String(record._id), ...formFields(record) });
-const toAdmin = (record: BusinessRecord): AdminBusiness => ({
+const toPublic = ({ _id, formData: f }: BusinessRecord): PublicBusiness => ({
+  id: String(_id),
+  name: f.name,
+  category: f.category,
+  phone: f.phone,
+  address: f.address,
+  town: f.town,
+  location: f.location ?? null,
+  yearEstablished: f.yearEstablished ?? null,
+  hours: f.hours ?? null,
+  payments: f.payments ?? [],
+  description: f.description ?? '',
+  website: f.website ?? null,
+  logoUrl: f.logoUrl ?? null,
+});
+const toAdmin = (record: BusinessRecord, owner: OwnerContact | null): AdminBusiness => ({
   ...toPublic(record),
+  district: record.formData.district ?? null,
+  businessType: record.formData.businessType ?? null,
+  brNumber: record.formData.brNumber ?? null,
+  owner,
   status: record.status,
   createdAt: record.createdAt.toISOString(),
   updatedAt: record.updatedAt.toISOString(),
 });
 
-/** Saves a registration as pending. Returns null when the same one is already waiting or live. */
-export async function registerBusiness(formData: RegistrationData): Promise<string | null> {
+/** Owner names and emails by business id. Businesses from the first registration form have none. */
+async function ownersOf(ids: Types.ObjectId[]): Promise<Map<string, OwnerContact>> {
+  const owners = await BusinessOwner.find({ businessId: { $in: ids } }, { businessId: 1, name: 1, email: 1 })
+    .lean<BusinessOwnerRecord[]>();
+  return new Map(owners.map(({ businessId, name, email }) => [String(businessId), { name, email }]));
+}
+const withOwner = async (record: BusinessRecord | null) =>
+  record && toAdmin(record, (await ownersOf([record._id])).get(String(record._id)) ?? null);
+
+export type RegistrationProblem = 'email_taken' | 'duplicate';
+
+/**
+ * Whether an account uses this email. An account without a business is left over from a registration that
+ * was cut off, or its business was deleted, so it is removed. One being saved right now is under a minute old.
+ */
+async function emailTaken(email: string): Promise<boolean> {
+  const owner = await BusinessOwner.findOne({ email }, { businessId: 1, createdAt: 1 }).lean<BusinessOwnerRecord>();
+  if (!owner) return false;
+  if (Date.now() - owner.createdAt.getTime() < 60_000 || await Business.exists({ _id: owner.businessId })) return true;
+  await BusinessOwner.deleteOne({ _id: owner._id });
+  return false;
+}
+
+/** Says whether this email or business already has an account, before any slow work is done. */
+export async function findRegistrationProblem({ email, name, phone, town }: Registration): Promise<RegistrationProblem | null> {
   await connectToDatabase();
-  const duplicate = await Business.exists({
-    'formData.name': formData.name,
-    'formData.phone': formData.phone,
-    'formData.town': formData.town,
-    status: { $in: ['pending', 'approved'] },
-  });
-  if (duplicate) return null;
-  const record = await Business.create({ formData, status: 'pending' });
-  return String(record._id);
+  if (await emailTaken(email)) return 'email_taken';
+  // A listing from the first form has no account, so its owner may register it again and get one.
+  const same = await Business.find(
+    { 'formData.name': name, 'formData.phone': phone, 'formData.town': town, status: { $in: ['pending', 'approved'] } }, { _id: 1 },
+  ).lean<{ _id: Types.ObjectId }[]>();
+  const taken = same.length > 0 && await BusinessOwner.exists({ businessId: { $in: same.map(row => row._id) } });
+  return taken ? 'duplicate' : null;
+}
+
+/**
+ * Saves the owner account and the business, always as pending. The account goes first because its
+ * unique email decides between two requests sent at once; it is removed again if the business cannot be saved.
+ */
+export async function registerBusiness(registration: Registration, logoUrl: string | null): Promise<{ id: string } | { problem: RegistrationProblem }> {
+  const { ownerName, email, password, ...details } = registration;
+  const passwordHash = await hashPassword(password);
+  await connectToDatabase();
+  await BusinessOwner.init(); // the unique email index must exist before the first account does
+
+  const businessId = new Types.ObjectId();
+  try {
+    await BusinessOwner.create({ businessId, name: ownerName, email, passwordHash });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) return { problem: 'email_taken' };
+    throw error;
+  }
+  try {
+    await Business.create({ _id: businessId, formData: { ...details, logoUrl }, status: 'pending' });
+  } catch (error) {
+    await BusinessOwner.deleteOne({ businessId }).catch(() => {});
+    throw error;
+  }
+  return { id: String(businessId) };
 }
 
 export async function listApproved(): Promise<PublicBusiness[]> {
@@ -47,6 +117,13 @@ export async function listApproved(): Promise<PublicBusiness[]> {
   const records = await Business.find({ status: 'approved' })
     .sort({ createdAt: -1 }).limit(PUBLIC_LIMIT).lean<BusinessRecord[]>();
   return records.map(toPublic);
+}
+
+/** The signed-in owner's own business. The id comes from their account, never from the request. */
+export async function getForOwner(owner: BusinessOwnerRecord): Promise<{ status: BusinessStatus; business: PublicBusiness } | null> {
+  await connectToDatabase();
+  const record = await Business.findById(owner.businessId).lean<BusinessRecord>();
+  return record && { status: record.status, business: toPublic(record) };
 }
 
 export async function listForAdmin(status: BusinessStatus | undefined, page: number) {
@@ -57,20 +134,22 @@ export async function listForAdmin(status: BusinessStatus | undefined, page: num
       .lean<BusinessRecord[]>(),
     Business.countDocuments(filter),
   ]);
-  return { businesses: records.map(toAdmin), total, page, pages: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)) };
+  const owners = await ownersOf(records.map(record => record._id));
+  return {
+    businesses: records.map(record => toAdmin(record, owners.get(String(record._id)) ?? null)),
+    total, page, pages: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)),
+  };
 }
 
 export async function getForAdmin(id: string): Promise<AdminBusiness | null> {
   await connectToDatabase();
-  const record = await Business.findById(id).lean<BusinessRecord>();
-  return record && toAdmin(record);
+  return withOwner(await Business.findById(id).lean<BusinessRecord>());
 }
 
 export async function setStatus(id: string, status: 'approved' | 'rejected'): Promise<AdminBusiness | null> {
   await connectToDatabase();
-  const record = await Business.findByIdAndUpdate(id, { $set: { status } }, { returnDocument: 'after', runValidators: true })
-    .lean<BusinessRecord>();
-  return record && toAdmin(record);
+  return withOwner(await Business.findByIdAndUpdate(id, { $set: { status } }, { returnDocument: 'after', runValidators: true })
+    .lean<BusinessRecord>());
 }
 
 export async function countByStatus(): Promise<StatusCounts> {

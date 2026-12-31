@@ -1,13 +1,32 @@
 import mongoose, { Schema, type Model, type Types } from 'mongoose';
-import type { RegistrationData } from '@/lib/validation';
+import type { Hours } from '@/lib/hours';
 
 export const BUSINESS_STATUSES = ['pending', 'approved', 'rejected'] as const;
 export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
 
+/** Records from the first registration form have only the required fields here. */
+export interface BusinessDetails {
+  name: string;
+  category: string;
+  phone: string;
+  address: string;
+  town: string;
+  location?: { lat: number; lng: number } | null;
+  district?: string;
+  businessType?: string;
+  brNumber?: string | null;
+  yearEstablished?: number | null;
+  hours?: Hours | null;
+  payments?: string[];
+  description?: string;
+  website?: string | null;
+  logoUrl?: string | null;
+}
+
 export interface BusinessRecord {
   _id: Types.ObjectId;
-  /** Temporary shape: whatever lib/validation.ts accepts from the registration form. */
-  formData: RegistrationData;
+  /** Validated by lib/validation.ts before it is saved. */
+  formData: BusinessDetails;
   status: BusinessStatus;
   createdAt: Date;
   updatedAt: Date;
