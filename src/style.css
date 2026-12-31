@@ -41,8 +41,6 @@
   --sec-cat-border: #E4D7FA;
   --sec-cat-card-bg: #FFFFFF;
 
-  --sec-showcase-bg: #FFFFFF;
-  --sec-showcase-border: #E6E0F0;
 
   --sec-dir-bg: #FAF7F2;
   --sec-dir-border: #ECE3D8;
@@ -84,10 +82,8 @@ html[lang="si"] .hero-eyebrow,
 html[lang="si"] .section-eyebrow { font-size: 11px; letter-spacing: 0; }
 html[lang="si"] .section-heading h2,
 html[lang="si"] .owner-banner h2 { font-size: clamp(23px, 2.5vw, 30px); line-height: 1.28; letter-spacing: 0; }
-html[lang="si"] .showcase-copy h2 { font-size: clamp(24px, 2.7vw, 34px); line-height: 1.28; letter-spacing: 0; }
 html[lang="si"] .section-heading p,
-html[lang="si"] .owner-banner p,
-html[lang="si"] .showcase-copy p { font-size: 14px; line-height: 1.68; }
+html[lang="si"] .owner-banner p { font-size: 14px; line-height: 1.68; }
 html[lang="si"] .main-nav a,
 html[lang="si"] .main-nav .nav-dashboard { font-size: 13px; }
 html[lang="si"] .location-pill,
@@ -828,194 +824,6 @@ img { max-width: 100%; }
   box-shadow: inset 0 0 0 1.5px var(--purple), 0 6px 18px rgb(92 18 166 / .12);
 }
 .category-card[aria-pressed=true] b { color: var(--purple); }
-
-/* Split Feature / Local Discovery Showcase (Crisp White Band) */
-.showcase-section {
-  padding-block: 76px;
-  background: var(--sec-showcase-bg);
-  border-bottom: 1px solid var(--sec-showcase-border);
-}
-.showcase-row {
-  display: grid;
-  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
-  align-items: center;
-  gap: 56px;
-}
-.showcase-visual {
-  position: relative;
-  padding: 24px;
-  border-radius: 24px;
-  background: linear-gradient(145deg, var(--purple-soft) 0%, var(--yellow-soft) 100%);
-  border: 1px solid var(--line);
-  min-width: 0;
-}
-.showcase-slider-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.showcase-slider-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--purple-deep);
-}
-.showcase-slider-label .i { width: 15px; height: 15px; color: var(--purple); }
-.showcase-arrows {
-  display: flex;
-  gap: 8px;
-}
-.showcase-arrows .icon-btn {
-  width: 36px;
-  height: 36px;
-  background: var(--surface);
-  color: var(--purple);
-  box-shadow: var(--shadow-sm);
-}
-.showcase-arrows .icon-btn:disabled {
-  opacity: .42;
-  cursor: default;
-}
-.showcase-track {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 4px;
-}
-.showcase-track::-webkit-scrollbar { display: none; }
-.showcase-slide {
-  flex: 0 0 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  cursor: pointer;
-  transition: transform .18s ease, border-color .18s ease;
-}
-.showcase-slide:hover {
-  border-color: var(--purple);
-}
-.showcase-score-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.showcase-score-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--purple);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-}
-.showcase-score-pill b { color: var(--yellow); }
-.showcase-dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 12px;
-}
-.showcase-dot {
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: rgb(74 29 150 / .24);
-  cursor: pointer;
-  transition: width .22s ease, background .22s ease;
-}
-.showcase-dot.active {
-  width: 24px;
-  background: var(--purple);
-}
-.showcase-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-}
-.showcase-card-main { padding: 22px; }
-.showcase-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.showcase-pill-green {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green-dark);
-  font-size: 12px;
-  font-weight: 600;
-}
-.showcase-pill-green .i { width: 13px; height: 13px; color: var(--green-text); }
-.showcase-rating {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--yellow);
-}
-.showcase-rating b { color: var(--ink); }
-.showcase-card-main h3 { font-size: 20px; color: var(--ink); }
-.showcase-card-main p { margin-top: 4px; font-size: 14px; color: var(--muted); }
-.showcase-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-.showcase-tags span {
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--purple-soft);
-  color: var(--purple-deep);
-  font-size: 12px;
-  font-weight: 600;
-}
-.showcase-tags .showcase-tag-amber {
-  background: var(--yellow-soft);
-  color: #5C3200;
-  border: 1px solid #F6CE72;
-}
-.showcase-card-float {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 14px 16px;
-}
-.showcase-float-icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border-radius: 10px;
-  background: var(--purple);
-  color: var(--yellow);
-}
-.showcase-card-float b { display: block; font-size: 14px; color: var(--ink); }
-.showcase-card-float small { display: block; font-size: 12.5px; color: var(--muted); }
-.showcase-copy h2 { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.18; color: var(--ink); }
-.showcase-copy h2 span { color: var(--amber); }
-.showcase-copy p { margin: 14px 0 26px; color: var(--muted); font-size: 16px; line-height: 1.65; max-width: 34em; }
-.showcase-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Directory */
 .business-section {
@@ -1799,8 +1607,6 @@ footer .brand-word b { color: var(--sec-footer-accent); }
   .offers-featured-banner { flex-direction: column; align-items: flex-start; gap: 20px; padding: 24px 20px; }
   .offer-banner { flex-basis: calc((100% - 20px) / 2); }
   .category-section { padding-block: 48px 56px; }
-  .showcase-section { padding-block: 52px; }
-  .showcase-row { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .business-section { padding-block: 52px 64px; }
   .community-section { padding-block: 52px 64px; }
   .owner-row { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 48px; }

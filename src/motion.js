@@ -64,7 +64,7 @@ function initHeroAndScrollAnimations() {
   }
 
   // Scroll-triggered reveals for sections
-  document.querySelectorAll('.category-section .section-heading, .showcase-row, .business-section .section-heading, .community-section .section-heading, .owner-row').forEach(section => {
+  document.querySelectorAll('.category-section .section-heading, .business-section .section-heading, .community-section .section-heading, .owner-row').forEach(section => {
     gsap.fromTo(section,
       { opacity: 0, y: 26 },
       {

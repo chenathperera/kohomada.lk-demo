@@ -442,7 +442,6 @@ function setTown(town, announce = true) {
   locationChanged();
   showAll = false;
   renderBusinesses();
-  renderShowcaseTopScores();
   if (announce && town) toast(t('showingTown').replace('{town}', town));
 }
 townSelect.onchange = () => setTown(townSelect.value);
@@ -1456,79 +1455,6 @@ function renderCommunityReviews() {
 $('#quickRateBiz')?.addEventListener('click', () => openModal(t('rateBizBtn'), t('reviewsClosed')));
 ['#openSiteFeedback', '#floatSupport'].forEach(selector => $(selector)?.addEventListener('click', () => openModal(t('siteFeedbackBtn'), t('feedbackClosed'))));
 $('#floatWhatsapp')?.addEventListener('click', () => toast(t('supportClosed')));
-/* ---------- Top Kohomada Score showcase slider ---------- */
-let showcaseSlideIndex = 0;
-function getTopScoreBusinesses() {
-  const town = townSelect?.value || '';
-  const sorted = [...samples].sort((a, b) => (b.score - a.score) || (Number(b.rating) - Number(a.rating)));
-  if (town) {
-    const inTown = sorted.filter(b => b.place.toLowerCase().startsWith(town.toLowerCase()));
-    if (inTown.length >= 2) return inTown.slice(0, 6);
-  }
-  return sorted.slice(0, 6);
-}
-function syncShowcaseControls() {
-  const track = $('#showcaseTrack');
-  const prev = $('#showcasePrev');
-  const next = $('#showcaseNext');
-  if (!track || !track.children.length) return;
-  const slideWidth = track.children[0].offsetWidth + 14;
-  const idx = Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / Math.max(1, slideWidth))));
-  showcaseSlideIndex = idx;
-  if (prev) prev.disabled = idx <= 0;
-  if (next) next.disabled = idx >= track.children.length - 1;
-  $$('.showcase-dot', $('#showcaseDots')).forEach((dot, i) => {
-    dot.classList.toggle('active', i === idx);
-    dot.setAttribute('aria-current', i === idx ? 'true' : 'false');
-  });
-}
-function goShowcaseSlide(index) {
-  const track = $('#showcaseTrack');
-  if (!track || !track.children.length) return;
-  const clamped = Math.max(0, Math.min(track.children.length - 1, index));
-  const target = track.children[clamped];
-  track.scrollTo({ left: target.offsetLeft - track.offsetLeft, behavior: calm.matches ? 'instant' : 'smooth' });
-  showcaseSlideIndex = clamped;
-  syncShowcaseControls();
-}
-function renderShowcaseTopScores() {
-  const track = $('#showcaseTrack');
-  const dots = $('#showcaseDots');
-  if (!track || !dots) return;
-  const items = getTopScoreBusinesses();
-  track.innerHTML = items.map(b => {
-    const shortOffer = b.offer ? (b.offer.length > 34 ? `${b.offer.slice(0, 32)}…` : b.offer) : '';
-    return `<article class="showcase-card showcase-card-main showcase-slide" data-showcase-open="${esc(b.id)}">
-      <div class="showcase-card-top">
-        <div class="showcase-score-wrap">
-          <span class="showcase-pill-green sample-badge">${esc(t('sample'))}</span>
-          <span class="showcase-score-pill">Kohomada Score <b>${esc(b.score)}</b></span>
-        </div>
-        <span class="showcase-rating"><b>${esc(b.rating)}</b> ★</span>
-      </div>
-      <h3>${esc(b.name)}</h3>
-      <p>${esc(b.address || b.place)} · ${esc(b.open)}</p>
-      <div class="showcase-tags">
-        <span>${esc(b.category)}</span>
-        <span>${esc(b.place.split(' · ')[0])}</span>
-        ${shortOffer ? `<span class="showcase-tag-amber">${esc(shortOffer)}</span>` : ''}
-      </div>
-    </article>`;
-  }).join('');
-  dots.innerHTML = items.map((b, i) =>
-    `<button type="button" class="showcase-dot ${i === 0 ? 'active' : ''}" data-showcase-dot="${i}" aria-label="Show ${esc(b.name)}"></button>`
-  ).join('');
-  $$('[data-showcase-open]', track).forEach(card => card.onclick = () => openProfile(card.dataset.showcaseOpen));
-  $$('[data-showcase-dot]', dots).forEach(dot => dot.onclick = () => goShowcaseSlide(Number(dot.dataset.showcaseDot)));
-  track.scrollLeft = 0;
-  showcaseSlideIndex = 0;
-  syncShowcaseControls();
-}
-$('#showcasePrev')?.addEventListener('click', () => goShowcaseSlide(showcaseSlideIndex - 1));
-$('#showcaseNext')?.addEventListener('click', () => goShowcaseSlide(showcaseSlideIndex + 1));
-$('#showcaseTrack')?.addEventListener('scroll', () => requestAnimationFrame(syncShowcaseControls), { passive: true });
-renderShowcaseTopScores();
-
 /* ---------- Top discounts ---------- */
 // Only the samples have offers so far.
 function readDiscount(offer = '') {
@@ -1656,7 +1582,6 @@ function applyLanguage(lang, announce = false) {
   renderOffers();
   renderCategories();
   renderBusinesses();
-  renderShowcaseTopScores();
   renderCommunityReviews();
   owner.onLanguage();
   if (!profileView.hidden && activeProfileId) {
