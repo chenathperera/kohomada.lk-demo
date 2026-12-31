@@ -4,6 +4,7 @@ import { BROWSE_CATEGORY } from '../config/categories';
 import { DEFAULT_TOWN, DISTRICT_OF, TOWN_CENTERS } from '../config/locations';
 import { DAYS, formatHours, openState } from '../lib/hours';
 import { formatPhone, isMobile } from '../lib/phone';
+import { showTownHero } from './hero.js';
 import { initOwner } from './owner.js';
 
 const langKey = 'kohomada-lang';
@@ -42,6 +43,7 @@ const categories = [
 /** The home page category a business is found under. Categories without a card of their own are under "More services". */
 const browseCategory = name => BROWSE_CATEGORY[name] || (categories.some(([, category]) => category === name) ? name : 'More services');
 const artFor = category => categories.find(([, name]) => name === browseCategory(category))[0];
+// Active towns added in the admin panel join this list once GET /api/locations has answered.
 const townCenters = TOWN_CENTERS, districtOf = DISTRICT_OF;
 /** Day names and wording for opening hours in the current language. */
 const hoursText = () => ({
@@ -380,6 +382,21 @@ $('#moreBtn').onclick = () => { showAll = !showAll; renderBusinesses(); if (!sho
 
 /* ---------- Town ---------- */
 let navbarLocation = '';
+const locationKey = 'kohomada-location';
+const heroSlugs = new Map(); // towns that have photos for the hero
+/** Remembers the chosen place for the next visit and shows the town's photos, if it has any. */
+function locationChanged() {
+  writeStore(locationKey, [districtSelect.value, townSelect.value]);
+  showTownHero(heroSlugs.get(townSelect.value));
+}
+/** Goes back to the place chosen last time. Nothing is drawn here: the first render follows. */
+function restoreLocation() {
+  const [district = '', town = ''] = readStore(locationKey), known = districtOf[town];
+  if (!known && !Object.values(districtOf).includes(district)) return;
+  districtSelect.value = known || district;
+  populateTownOptions(districtSelect.value, town);
+  navbarLocation = known ? town : district;
+}
 function populateTownOptions(district, town = '') {
   const towns = Object.keys(districtOf).filter(name => districtOf[name] === district);
   townSelect.innerHTML = `<option value="" data-i18n="selectTown">${esc(t('selectTown'))}</option>`
@@ -422,6 +439,7 @@ function setTown(town, announce = true) {
   if (town) districtSelect.value = districtOf[town];
   populateTownOptions(districtSelect.value, town);
   syncNavbarLocation(town);
+  locationChanged();
   showAll = false;
   renderBusinesses();
   renderShowcaseTopScores();
@@ -489,6 +507,7 @@ function openLocationPicker() {
       districtSelect.value = mDist.value;
       populateTownOptions(mDist.value, '');
       syncNavbarLocation(mDist.value);
+      locationChanged();
       showAll = false;
       renderBusinesses();
       toast(t('showingTown').replace('{town}', mDist.value));
@@ -1642,7 +1661,22 @@ function switchLanguage(lang) {
 }
 $$('[data-lang]').forEach(btn => btn.onclick = () => switchLanguage(btn.dataset.lang));
 
+restoreLocation();
 applyLanguage(currentLang, false);
+
+/* ---------- Towns set up in the admin panel ---------- */
+fetch('/api/locations', { cache: 'no-store' })
+  .then(response => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+  .then(({ locations }) => {
+    locations.forEach(({ town, district, slug }) => {
+      districtOf[town] ??= district;
+      heroSlugs.set(town, slug);
+    });
+    syncSearchLocationOptions();
+    const [, saved = ''] = readStore(locationKey);
+    if (saved !== townSelect.value && districtOf[saved]) setTown(saved, false); else showTownHero(heroSlugs.get(townSelect.value));
+  })
+  .catch(error => console.warn('Locations could not load', error));
 
 /* ---------- Approved businesses from the database ---------- */
 fetch('/api/businesses', { cache: 'no-store' })

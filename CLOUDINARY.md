@@ -1,10 +1,11 @@
-# Business logos
+# Business logos and location photos
 
-Logos are kept in Cloudinary, in the folder `kohomada/businesses` of the environment **dgyuyhmhc**.
-The registration form sends the picture to `POST /api/businesses`, and only the server talks to
-Cloudinary. There is no upload preset, browser token or public signing endpoint.
+Both are kept in Cloudinary, in the environment **dgyuyhmhc**: logos in `kohomada/businesses`, and the photos
+of each town in `kohomada/locations/<town>`. Browsers send pictures to this website, and only its server
+talks to Cloudinary. There is no upload preset, browser token or public signing endpoint.
 
 Until all three `CLOUDINARY_` settings exist, registration works without logos and the form says so.
+Location photos cannot be uploaded until then.
 
 ## Set up
 
@@ -26,12 +27,12 @@ lets only your Windows user and Windows itself open them.
 ### 2. Limit the key to its folder (optional, safer)
 
 A Master Admin key can change or delete the images of every project in this environment. To limit it, set its
-role to **Media Library User** in Cloudinary, then give it only the logo folder as follows.
+role to **Media Library User** in Cloudinary, then give it only the two image folders as follows.
 
 A Media Library User key has no access to any folder at first, so uploads are refused with
 `HTTP 403 ... missing permissions (actions=["create"])`. It needs the role **Manager** on
-`kohomada/businesses`. Manager is the only folder role that may also delete images, which the cleanup of
-unused logos needs. The key still cannot reach images outside this folder.
+`kohomada/businesses` and `kohomada/locations`. Manager is the only folder role that may also delete images,
+which the cleanup of unused ones needs. The key still cannot reach images outside these folders.
 
 Cloudinary's website cannot give a folder role to a key. Its Admin API can, on every plan, when it is
 called with a Master Admin key:
@@ -42,7 +43,8 @@ powershell.exe -NoProfile -STA -File .\scripts\setup-cloudinary.ps1 -FolderAcces
 
 Enter a key whose role is Master Admin from **Cloudinary > Settings > API Keys**. It is usually the first
 key, and newer accounts label it Root. Cloudinary emails you a code before it shows the secret. The window uses this key once and does not save
-it. It creates the folder if it is missing, gives the role to `kohomada-lk`, and checks the result.
+it. It creates the folders if they are missing, gives the role to `kohomada-lk`, and checks the result.
+Afterwards, save a location in the admin panel to check that its photos still upload.
 
 ### 3. Check it
 
@@ -87,17 +89,28 @@ Keep them out of Preview and Development. Do not run `vercel env pull` over `.en
 - If Cloudinary refuses the upload or does not answer within 10 seconds, the business is saved without its
   logo and the success page says so. The server log shows the status number, never a key or the picture.
 
-## Unused logos
+## What happens to a location photo
 
-Before every upload the server writes the logo's public ID to the collection `logouploads`. That way a
-logo can still be found and deleted when a registration fails halfway or the server stops.
+- An admin chooses three PNG, JPG or WebP photos of up to 3 MB under **Admin > Locations**. The server checks
+  them like logos, limits them to 2560 px and saves them as WebP.
+- They are uploaded when the form is saved, each in its own request, because Vercel accepts at most 4.5 MB in one.
+- MongoDB keeps the secure address and the public ID of each photo in `locations`.
+- Visitors get smaller copies that Cloudinary makes from the address, in five widths for wide screens and three
+  for phones. New copies count towards the account's monthly usage.
+- A photo that was replaced or removed is deleted after the location was saved.
+
+## Unused images
+
+Before every upload the server writes the image's public ID to the collection `logouploads`. That way an
+image can still be found and deleted when a registration fails halfway or the server stops. Location photos
+use the same records and the same cleanup, and count as used while a location has them.
 
 - When a registration is refused after its logo was uploaded, the logo is deleted right away.
 - Everything else is checked after 24 hours. Each registration attempt also checks one waiting entry. A
   logo that no business uses is deleted, and a failed deletion is tried again after an hour.
 - A logo in use is looked at once a month, so it is also removed after its business was deleted from the
   database. Pending, approved and rejected businesses all keep their logos.
-- Only names that this app created in `kohomada/businesses` can be deleted.
+- Only names that this app created in `kohomada/businesses` and `kohomada/locations` can be deleted.
 
 To clean up by hand, look first and then add `--apply`. Each run handles up to 100 entries.
 

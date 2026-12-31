@@ -11,7 +11,7 @@ export const json = (body: unknown, status = 200) =>
 export const fail = (status: number, code: string, message: string, fields?: string[]) =>
   json({ error: { code, message, ...(fields ? { fields } : {}) } }, status);
 
-/** CSRF protection: browsers always send Origin on cross-site POST and PATCH requests. */
+/** CSRF protection: browsers always send Origin on cross-site POST, PATCH and DELETE requests. */
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
   const host = request.headers.get('host');

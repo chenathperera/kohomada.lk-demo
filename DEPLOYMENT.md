@@ -110,13 +110,15 @@ Logos are kept in Cloudinary, in the folder `kohomada/businesses`. Follow
 [CLOUDINARY.md](CLOUDINARY.md) in order: save the key, give it its folder, check
 it, then save the settings in Vercel. Until that is done, registration works
 without logos and the form says so. The settings take effect with the next
-deployment, which needs explicit approval.
+deployment, which needs explicit approval. Photos under **Admin > Locations**
+use the same settings, in the folder `kohomada/locations`.
 
 ## Collections
 
-The app creates `businessowners` (owner sign-in accounts), `logouploads`
-(public IDs and durable logo cleanup timestamps), and `ratelimits`
-(request counters that expire by themselves) on first use, with their indexes.
+The app creates `businessowners` (owner sign-in accounts), `locations` (towns
+set up in the admin panel), `logouploads` (public IDs and cleanup timestamps of
+uploaded images), and `ratelimits` (request counters that expire by themselves)
+on first use, with their indexes.
 Existing `businesses` and `admins` records keep working and need no migration.
 
 ## Git and final checks

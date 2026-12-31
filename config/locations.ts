@@ -1,6 +1,6 @@
 /**
- * Every district and town the site knows about. To support a new town, add it here;
- * search, registration and server validation all read this list. Town names must be unique.
+ * The built-in districts and towns. Search, registration and server validation all read this list.
+ * More towns can be added under Admin > Locations. Town names must be unique across the country.
  */
 export const DEFAULT_TOWN = 'Weliweriya';
 
@@ -48,3 +48,10 @@ export const DISTRICT_OF: Record<string, string> = Object.fromEntries(
   Object.entries(DISTRICTS).flatMap(([district, towns]) => towns.map(town => [town, district])),
 );
 export const DISTRICT_NAMES = Object.keys(DISTRICTS);
+
+/** Used in web addresses and image folders. Two names with the same slug count as the same town. */
+export const slugOf = (town: string) => town.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Each town set up in the admin panel shows this many photos behind the home page hero. */
+export const HERO_IMAGE_COUNT = 3;
+export const HERO_IMAGE_MAX_BYTES = 3 * 1024 * 1024;

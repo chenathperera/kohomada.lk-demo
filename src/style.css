@@ -215,7 +215,7 @@ img { max-width: 100%; }
 .site-header + #home { --navbar-clearance: 96px; margin-top: calc(-1 * var(--navbar-clearance)); }
 .site-header + #home > .hero { padding-top: var(--navbar-clearance); }
 .header-row { display: flex; align-items: center; gap: 20px; width: auto; max-width: none; height: 64px; margin-inline: 32px; padding-inline: 24px; border: 1px solid rgb(255 255 255 / .8); border-radius: 999px; background: rgb(255 255 255 / .96); backdrop-filter: blur(12px); }
-.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 8px; flex: none; color: var(--ink); text-decoration: none; }
 .brand-mark {
   width: 32px;
   height: 32px;
@@ -233,6 +233,7 @@ img { max-width: 100%; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   gap: 8px;
   min-height: 44px;
   padding: 7px 10px;
@@ -244,15 +245,17 @@ img { max-width: 100%; }
   font-weight: 600;
   text-align: left;
   text-decoration: none;
+  white-space: nowrap;
   transition: color .15s, background-color .15s;
 }
-.main-nav a .i { width: 18px; height: 18px; }
+.main-nav a .i { flex: none; width: 18px; height: 18px; }
 .main-nav a:hover { color: var(--purple); background: var(--purple-soft); }
 .main-nav a.active { color: var(--purple); background: transparent; }
 .main-nav a.active { font-weight: 600; }
 .main-nav a.active::after { position: absolute; right: 10px; bottom: 4px; left: 10px; display: block; height: 2px; border-radius: 2px; background: var(--purple); content: ''; }
 .main-nav .nav-dashboard { display: none; }
-.header-actions { display: flex; align-items: center; gap: 8px; }
+.header-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.header-actions > * { flex: none; white-space: nowrap; }
 .lang-switch {
   display: flex;
   padding: 2px;
@@ -287,7 +290,7 @@ img { max-width: 100%; }
   font-weight: 600;
   transition: border-color .15s, background-color .15s, color .15s;
 }
-.location-pill { border: 1px solid var(--yellow); border-radius: 999px; background: var(--surface); color: var(--ink); }
+.location-pill { min-height: 38px; border: 1px solid var(--yellow); border-radius: 999px; background: var(--surface); color: var(--ink); }
 .location-pill .i { color: var(--yellow); }
 .location-pill .location-chevron { width: 16px; height: 16px; margin-left: 2px; }
 .location-pill:hover { border-color: var(--amber-text); background: var(--yellow-soft); }
@@ -418,6 +421,26 @@ img { max-width: 100%; }
   pointer-events: none;
 }
 .hero-copy > p { max-width: 34em; margin: 18px 0 30px; color: rgb(255 255 255 / .86); font-size: 17px; line-height: 1.65; }
+
+/* Town photos over the hero's own background. The mascot keeps its space, so nothing moves when it fades. */
+.hero-photos { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
+.hero-photos::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(90deg, rgb(30 6 58 / .8), rgb(36 7 68 / .66) 52%, rgb(36 7 68 / .28));
+}
+.hero-photos picture { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.hero-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero-art { transition: opacity .6s ease, visibility .6s; }
+.hero.has-photos .hero-art { opacity: 0; visibility: hidden; }
+@media (max-width: 860px) {
+  .hero-photos::after { background: linear-gradient(180deg, rgb(36 7 68 / .3), rgb(36 7 68 / .7) 36%, rgb(30 6 58 / .82)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-art { transition: none; }
+}
 
 /* Town Welcome Strip (shown when a town is selected) */
 .town-welcome-strip {
@@ -1717,12 +1740,8 @@ footer .brand-word b { color: var(--sec-footer-accent); }
 @media (max-width: 1240px) {
   .business-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-width: 1080px) {
-  .trust-item { flex-direction: column; gap: 12px; padding-inline: 16px; text-align: center; }
-  .offer-banner { flex-basis: calc((100% - 20px) / 2); }
-  .category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .business-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Below this width the header cannot hold every item on one line, so the links move into the menu. */
+@media (max-width: 1249px) {
   .header-row { gap: 14px; }
   .site-header { padding-block: 16px; }
   .header-row { height: 64px; margin-inline: 24px; padding-inline: 18px; }
@@ -1731,6 +1750,14 @@ footer .brand-word b { color: var(--sec-footer-accent); }
   .main-nav { position: absolute; top: 100%; left: 24px; right: 24px; display: none; flex-direction: column; align-items: stretch; justify-content: flex-start; height: auto; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 16px; background: rgb(255 255 255 / .98); box-shadow: var(--shadow-md); }
   .main-nav.open { display: flex; }
   .main-nav a, .main-nav .nav-dashboard { display: flex; justify-content: flex-start; min-height: 44px; padding: 10px; font-size: 15px; color: var(--nav-ink); }
+  .header-actions { margin-left: auto; }
+}
+@media (max-width: 1080px) {
+  .trust-item { flex-direction: column; gap: 12px; padding-inline: 16px; text-align: center; }
+  .offer-banner { flex-basis: calc((100% - 20px) / 2); }
+  .category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .business-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
   html { scroll-padding-top: 64px; }
@@ -2520,22 +2547,27 @@ html[lang="si"] .register-view h1 { font-size: clamp(23px, 3vw, 32px); line-heig
 .detail-list dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 
 #headerTown { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* With the login button the header needs 1417px at full size, so it tightens in steps to stay on one line. */
-@media (max-width: 1439px) and (min-width: 1081px) {
+/* At full size the header needs 1600px (Sinhala, with a scroll bar), so it tightens in steps to stay on one line. */
+@media (max-width: 1615px) and (min-width: 1250px) {
   .header-row { gap: 14px; }
   .main-nav { gap: 2px; }
-  .main-nav a { gap: 6px; padding-inline: 6px; white-space: nowrap; }
+  .main-nav a { gap: 6px; padding-inline: 6px; }
   .main-nav a.active::after { right: 6px; left: 6px; }
 }
-@media (max-width: 1365px) and (min-width: 1081px) {
+@media (max-width: 1519px) and (min-width: 1250px) {
   .site-header .auth-pill { padding: 0 11px; }
   .site-header .auth-pill span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@media (max-width: 1240px) and (min-width: 1081px) {
-  .header-row { margin-inline: 16px; padding-inline: 16px; }
-  .main-nav a .i, .location-pill .location-chevron { display: none; }
+@media (max-width: 1419px) and (min-width: 1250px) {
+  .header-row { margin-inline: 24px; padding-inline: 18px; }
+  .location-pill .location-chevron { display: none; }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1359px) and (min-width: 1250px) {
+  .main-nav a .i { display: none; }
+  .main-nav a { padding-inline: 8px; }
+  .main-nav a.active::after { right: 8px; left: 8px; }
+}
+@media (max-width: 1249px) {
   .auth-pill { display: none; }
   .main-nav .nav-auth-mobile { display: flex; justify-content: flex-start; min-height: 44px; padding: 10px; color: var(--nav-ink); font-size: 15px; }
 }

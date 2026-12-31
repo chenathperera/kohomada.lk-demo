@@ -31,7 +31,7 @@ export function deleteLogo(publicId: string): void {
   });
 }
 
-/** Best effort after registrations; durable records survive process termination and retries. */
+/** Best effort after registrations and location changes; durable records survive process termination and retries. */
 export async function cleanupLogos(): Promise<void> {
   if (!logoStorageReady()) return;
   try {
