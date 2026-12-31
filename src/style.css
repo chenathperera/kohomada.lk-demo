@@ -210,11 +210,11 @@ img { max-width: 100%; }
   color: var(--ink);
   transition: background-color .18s ease;
 }
-.site-header.has-backdrop { background: rgb(36 7 68 / .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.site-header.has-backdrop { background: rgb(36 7 68 / .94); backdrop-filter: blur(10px); }
 /* Let the existing hero paint behind the floating header without moving its content. */
 .site-header + #home { --navbar-clearance: 96px; margin-top: calc(-1 * var(--navbar-clearance)); }
 .site-header + #home > .hero { padding-top: var(--navbar-clearance); }
-.header-row { display: flex; align-items: center; gap: 20px; width: auto; max-width: none; height: 64px; margin-inline: 32px; padding-inline: 24px; border: 1px solid rgb(255 255 255 / .8); border-radius: 999px; background: rgb(255 255 255 / .96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.header-row { display: flex; align-items: center; gap: 20px; width: auto; max-width: none; height: 64px; margin-inline: 32px; padding-inline: 24px; border: 1px solid rgb(255 255 255 / .8); border-radius: 999px; background: rgb(255 255 255 / .96); backdrop-filter: blur(12px); }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
 .brand-mark {
   width: 32px;
@@ -222,7 +222,7 @@ img { max-width: 100%; }
   flex: none;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: var(--purple-soft) url('/public/kohomada-brand.png') 50.5% 21% / 280%;
+  background: var(--purple-soft) url('/kohomada-brand.png') 50.5% 21% / 280%;
 }
 .brand-word { font: 700 21px/1 var(--font-heading); letter-spacing: -.02em; color: var(--ink); }
 .brand-word b { color: var(--purple); font-weight: 700; }
@@ -2363,3 +2363,23 @@ footer .brand-word b { color: var(--sec-footer-accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- MVP additions: samples, disabled actions and the registration form ---------- */
+.sample-badge { background: var(--yellow-soft); border-color: #f2dc6d; color: var(--amber-text); }
+.rank-badge.sample-badge b { color: var(--amber-text); }
+.photo.photo-art { background: var(--purple-tint); }
+.btn:disabled, .biz-quick-actions button:disabled { opacity: .5; cursor: not-allowed; pointer-events: none; }
+.registration-town {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--sec-cta-border);
+  border-radius: var(--radius-sm);
+  background: var(--purple-soft);
+}
+.registration-town .i { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--purple); }
+.registration-town b { display: block; color: var(--ink); font-size: 14px; font-weight: 600; }
+.registration-town small, .registration-note { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.field-error { color: #b91c1c; font-size: 12px; font-weight: 500; }
+.registration-form input[aria-invalid=true] { border-color: #b91c1c; }

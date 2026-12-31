@@ -97,7 +97,7 @@ export function animateCards(selector) {
 function CountUp({ to, decimals = 0, suffix = '', suffixClass = '', star = false, duration = 1100 }) {
   const [val, setVal] = useState(prefersReduced ? to : 0);
   useEffect(() => {
-    if (prefersReduced) { setVal(to); return; }
+    if (prefersReduced) return;
     let raf = 0;
     const start = performance.now();
     const tick = now => {

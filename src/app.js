@@ -1,5 +1,8 @@
 import { businesses } from './data.js';
 import { translations, categoryLabelsSi, bookingCtaSi } from './i18n.js';
+import { REGISTRATION_CATEGORIES } from '../config/categories';
+import { DEFAULT_TOWN, TOWNS } from '../config/locations';
+import { formatPhone, isMobile, normalizePhone } from '../lib/phone';
 
 const langKey = 'kohomada-lang';
 let currentLang = localStorage.getItem(langKey) === 'si' ? 'si' : 'en';
@@ -16,12 +19,6 @@ const readStore = key => { try { const value = JSON.parse(localStorage.getItem(k
 const writeStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is unavailable, keep going */ } };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let motionApi = null;
-const trustLabelsForLang = () => ({
-  spots: t('trustSpots'),
-  rating: t('trustRating'),
-  towns: t('trustTowns'),
-  discovery: t('trustDiscovery')
-});
 const scrollTo = (target, block = 'start') => {
   if (motionApi?.smoothScrollTo && block === 'start') { motionApi.smoothScrollTo(target); return; }
   $(target)?.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block });
@@ -32,98 +29,79 @@ import('./map.js')
   .catch(error => { console.warn('React Leaflet could not load', error); window.dispatchEvent(new Event('leaflet-failed')); });
 
 import('./motion.js')
-  .then(module => { motionApi = module; module.initMotion(trustLabelsForLang()); })
+  .then(module => { motionApi = module; module.initMotion(); })
   .catch(error => console.warn('Motion libraries could not load', error));
 
 /* ---------- Data ---------- */
 const categories = [
-  ['barber', 'Barber shops', '24 places'], ['food', 'Restaurants', '86 places'], ['clothes', 'Clothing', '42 places'],
-  ['beauty', 'Beauty salons', '31 places'], ['grocery', 'Grocery stores', '58 places'], ['tuk', 'Vehicle services', '19 places'],
-  ['pharmacy', 'Pharmacies', '12 places'], ['fitness', 'Fitness', '9 places'], ['hotel', 'Hotels', '17 places'],
-  ['hardware', 'Hardware', '14 places'], ['phone', 'Electronics', '22 places'], ['more', 'More services', 'Explore all'],
+  ['barber', 'Barber shops'], ['food', 'Restaurants'], ['clothes', 'Clothing'], ['beauty', 'Beauty salons'],
+  ['grocery', 'Grocery stores'], ['tuk', 'Vehicle services'], ['pharmacy', 'Pharmacies'], ['fitness', 'Fitness'],
+  ['hotel', 'Hotels'], ['hardware', 'Hardware'], ['phone', 'Electronics'], ['more', 'More services'],
 ];
 const artFor = category => (categories.find(([, name]) => name === category) || ['more'])[0];
-const townCenters = { Panadura: [6.7132, 79.9044], Kalutara: [6.5854, 79.9607], Moratuwa: [6.7731, 79.8811], Colombo: [6.9271, 79.8612], Galle: [6.0535, 80.221], Kandy: [7.2906, 80.6337] };
-const districtOf = { Panadura: 'Kalutara', Kalutara: 'Kalutara', Colombo: 'Colombo', Moratuwa: 'Colombo', Galle: 'Galle', Kandy: 'Kandy' };
+const townCenters = Object.fromEntries(TOWNS.map(town => [town.name, town.center]));
+const districtOf = Object.fromEntries(TOWNS.map(town => [town.name, town.district]));
+const townOf = b => b.place.split(' · ')[0];
+const fullAddress = b => b.address.toLowerCase().includes(townOf(b).toLowerCase()) ? b.address : `${b.address}, ${townOf(b)}`;
+// `businesses` starts with the fictional samples; approved listings from the database are added in front.
+const samples = [...businesses];
+const findBusiness = id => businesses.find(b => b.id === id);
+/** Turns a record from GET /api/businesses into a directory listing. Only submitted details are shown. */
+const toListing = record => ({
+  id: record.id,
+  sample: false,
+  name: record.name,
+  category: record.category,
+  place: record.town,
+  address: record.address,
+  phone: formatPhone(record.phone),
+  whatsapp: isMobile(record.phone) ? record.phone.slice(1) : '',
+  coords: record.location ? [record.location.lat, record.location.lng] : null,
+  services: '',
+});
 const PAGE = 8;
 const bizOverridesKey = 'kohomada-biz-overrides';
 const contactedLeadsKey = 'kohomada-contacted-leads';
-businesses.push(...readStore('kohomada-registered-demo-businesses'));
 (function applySavedBizOverrides() {
   try {
     const overrides = JSON.parse(localStorage.getItem(bizOverridesKey) || '{}');
-    businesses.forEach(b => { if (overrides[b.name]) Object.assign(b, overrides[b.name]); });
+    samples.forEach(b => { if (overrides[b.id]) Object.assign(b, overrides[b.id]); });
   } catch { /* ignore */ }
 })();
 
 const categoryGrid = $('#categoryGrid'), businessGrid = $('#businessGrid'), townSelect = $('#townSelect'), districtSelect = $('#districtSelect');
-const saved = new Set(readStore('kohomada-saved'));
-let activeCategory = '', sortMode = 'top', activeQuery = '', directoryView = 'list', userCoords = null, selectedBusiness = '', showAll = false;
-const quickFilters = { verified: false, topRated: false, offers: false };
-const reviewsStoreKey = 'kohomada-user-reviews';
+// Favourites used to be stored by name; samples saved that way are matched to their id.
+const saved = new Set(readStore('kohomada-saved').map(value => samples.find(b => b.name === value)?.id ?? value));
+let activeCategory = '', sortMode = 'top', activeQuery = '', directoryView = 'list', selectedBusiness = '', showAll = false;
+const quickFilters = { real: false, topRated: false, offers: false };
 const helpfulStoreKey = 'kohomada-review-helpful';
 const repliesStoreKey = 'kohomada-review-replies';
-const siteFeedbackKey = 'kohomada-site-feedback';
-const leadsStoreKey = 'kohomada-demo-leads';
-const bookingsStoreKey = 'kohomada-bookings';
-const feedbackTagOptions = ['Friendly staff', 'Fair pricing', 'Clean & hygienic', 'Fast service', 'Great quality', 'Easy parking'];
 
+/** Categories that take bookings, with the time slots a customer can ask for. */
+const bookingConfigs = {
+  'Barber shops': { cta: 'Book appointment', slots: ['9:30 am', '11:00 am', '1:30 pm', '3:00 pm', '5:00 pm', '6:30 pm'] },
+  'Restaurants': { cta: 'Reserve a table', slots: ['12:30 pm', '1:30 pm', '6:30 pm', '7:30 pm', '8:30 pm'] },
+  'Beauty salons': { cta: 'Book session', slots: ['10:00 am', '11:30 am', '2:00 pm', '3:30 pm', '5:00 pm'] },
+  'Vehicle services': { cta: 'Book service slot', slots: ['8:30 am', '10:00 am', '11:30 am', '2:00 pm', '3:30 pm'] },
+  'Hotels': { cta: 'Book a room', slots: null },
+  'Fitness': { cta: 'Book trial / session', slots: ['6:30 am', '8:00 am', '4:30 pm', '6:00 pm', '7:30 pm'] }
+};
 function getBookingConfig(category) {
-  const configs = {
-    'Barber shops': {
-      cta: 'Book appointment',
-      title: 'Book barber appointment',
-      subtitle: 'Pick your grooming service, preferred barber, and time slot.',
-      slots: ['9:30 am', '11:00 am', '1:30 pm', '3:00 pm', '5:00 pm', '6:30 pm']
-    },
-    'Restaurants': {
-      cta: 'Reserve a table',
-      title: 'Reserve a table',
-      subtitle: 'Choose your party size, seating preference, and dining time.',
-      slots: ['12:30 pm', '1:30 pm', '6:30 pm', '7:30 pm', '8:30 pm']
-    },
-    'Beauty salons': {
-      cta: 'Book session',
-      title: 'Book beauty session',
-      subtitle: 'Select your treatment, stylist preference, and preferred time.',
-      slots: ['10:00 am', '11:30 am', '2:00 pm', '3:30 pm', '5:00 pm']
-    },
-    'Vehicle services': {
-      cta: 'Book service slot',
-      title: 'Book vehicle service slot',
-      subtitle: 'Schedule your drop-off time and tell us about your vehicle.',
-      slots: ['8:30 am', '10:00 am', '11:30 am', '2:00 pm', '3:30 pm']
-    },
-    'Hotels': {
-      cta: 'Book a room',
-      title: 'Reserve your stay',
-      subtitle: 'Choose your room type, check-in/out dates, and meal plan.',
-      slots: null
-    },
-    'Fitness': {
-      cta: 'Book trial / session',
-      title: 'Book gym session',
-      subtitle: 'Reserve a free trial pass or 1-on-1 personal training slot.',
-      slots: ['6:30 am', '8:00 am', '4:30 pm', '6:00 pm', '7:30 pm']
-    }
-  };
-  const cfg = configs[category];
+  const cfg = bookingConfigs[category];
   if (!cfg) return null;
   return currentLang === 'si' && bookingCtaSi[category] ? { ...cfg, cta: bookingCtaSi[category] } : cfg;
 }
 const readObjStore = key => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 const writeObjStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } };
-const whatsappUrl = (b, text = '') => `https://wa.me/${esc(b.whatsapp || '94770000000')}?text=${encodeURIComponent(text || `Hi ${b.name}, I found you on Kohomada.lk and would like to enquire.`)}`;
-
-function getBusinessStats(b) {
-  const custom = readObjStore(reviewsStoreKey)[b.name] || [];
-  const baseCount = Number(b.reviews) || 0;
-  const baseAvg = parseFloat(b.rating) || 0;
-  const count = baseCount + custom.length;
-  if (!custom.length) return { rating: b.rating, reviews: count };
-  const sum = baseAvg * baseCount + custom.reduce((acc, r) => acc + Number(r.rating || 5), 0);
-  return { rating: count ? (sum / count).toFixed(1) : 'New', reviews: count };
+const whatsappUrl = (b, text = '') => `https://wa.me/${esc(b.whatsapp)}?text=${encodeURIComponent(text || t('waGreeting').replace('{name}', b.name))}`;
+/** Opens WhatsApp with the message filled in. Nothing is sent until the visitor presses send there. */
+function continueOnWhatsApp(b, message) {
+  window.open(whatsappUrl(b, message), '_blank', 'noopener');
+  closeModal();
+  toast(t('waOpened').replace('{name}', b.name));
 }
+// Samples are fictional, so nothing on them may contact anyone.
+const sampleLock = b => b.sample ? ` disabled title="${esc(t('sampleNoContact'))}"` : '';
 
 /* ---------- Toast and dialog ---------- */
 const toastEl = $('#toast');
@@ -172,7 +150,7 @@ document.addEventListener('keydown', event => {
 
 /* ---------- Categories ---------- */
 function renderCategories() {
-  categoryGrid.innerHTML = categories.map(([key, name, count]) => `<button class="category-card" data-category="${name}" aria-pressed="${activeCategory === name}">${art(key)}<b>${esc(catLabel(name))}</b><small>${esc(count)}</small></button>`).join('');
+  categoryGrid.innerHTML = categories.map(([key, name]) => `<button class="category-card" data-category="${name}" aria-pressed="${activeCategory === name}">${art(key)}<b>${esc(catLabel(name))}</b><small>${esc(t(key === 'more' ? 'exploreAll' : 'browsePlaces'))}</small></button>`).join('');
   $$('[data-category]').forEach(button => button.onclick = () => {
     setCategory(activeCategory === button.dataset.category ? '' : button.dataset.category);
     scrollTo('#businesses');
@@ -195,70 +173,93 @@ function distanceKm(a, b) {
 }
 const fillerWords = new Set(['near', 'me', 'and', 'in', 'the', 'a', 'at', 'for', 'around']);
 const queryWords = query => query.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(word => word && !fillerWords.has(word));
-const listedKm = business => parseFloat(business.place.split('· ')[1]);
-const directionsUrl = coords => `https://www.google.com/maps/dir/?api=1&destination=${Number(coords[0])},${Number(coords[1])}`;
-const photo = (business, width) => `<div class="photo">${art(artFor(business.category))}<img loading="lazy" src="https://images.unsplash.com/${esc(business.img)}?auto=format&fit=crop&w=${width}&q=78" alt="" onerror="this.remove()"></div>`;
+/** Samples carry a made-up distance; real listings are measured from the centre of their town. */
+const listedKm = b => b.sample ? parseFloat(b.place.split('· ')[1]) : b.coords && townCenters[b.place] ? distanceKm(townCenters[b.place], b.coords) : 9999;
+const directionsUrl = b => `https://www.google.com/maps/dir/?api=1&destination=${b.coords ? `${Number(b.coords[0])},${Number(b.coords[1])}` : encodeURIComponent(`${fullAddress(b)}, Sri Lanka`)}`;
+const photo = (business, width) => `<div class="photo ${business.img ? '' : 'photo-art'}">${art(artFor(business.category))}${business.img ? `<img loading="lazy" src="https://images.unsplash.com/${esc(business.img)}?auto=format&fit=crop&w=${width}&q=78" alt="" onerror="this.remove()">` : ''}</div>`;
+
+function cardActions(b) {
+  const bookCfg = getBookingConfig(b.category);
+  const label = bookCfg ? `${icon('calendar')} ${esc(bookCfg.cta)}` : `${icon('quote')} ${esc(t('getBestDeal'))}`;
+  const call = `<button type="button" data-call="${esc(b.id)}"${sampleLock(b)}>${icon('phone')} ${esc(t('call'))}</button>`;
+  if (b.whatsapp) {
+    return `${call}
+      <a target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>
+      <button type="button" class="deal-btn" data-${bookCfg ? 'book' : 'enquiry'}="${esc(b.id)}">${label}</button>`;
+  }
+  // A sample, or a real business that gave a landline.
+  const lock = b.sample ? sampleLock(b) : ` disabled title="${esc(t('noWhatsapp'))}"`;
+  return `${call}
+      <button type="button"${lock}>${icon('whatsapp')} ${esc(t('whatsapp'))}</button>
+      ${b.sample ? `<button type="button" class="deal-btn"${lock}>${label}</button>` : `<button type="button" class="deal-btn" data-call="${esc(b.id)}">${icon('phone')} ${esc(t('callToAsk'))}</button>`}`;
+}
 
 function businessCard(b) {
-  const isSaved = saved.has(b.name), town = b.place.split(' · ')[0];
-  const stats = getBusinessStats(b);
-  const km = b.distance == null ? b.place.split(' · ')[1] : `${b.distance.toFixed(1)} km`;
-  const verifiedPill = b.verified ? `<span class="verified-badge" title="${esc(t('kohomadaVerified'))}">${icon('check')} ${esc(t('verified'))}</span>` : '';
+  const isSaved = saved.has(b.id), town = townOf(b);
+  const rating = b.sample ? `${icon('star')}<b>${esc(b.rating)}</b> (${Number(b.reviews)})` : esc(t('newListing'));
+  const where = b.sample ? `${town}, ${b.place.split(' · ')[1]}` : fullAddress(b);
   const offerRow = b.offer ? `<div class="biz-offer-line">${icon('tag')}<span>${esc(b.offer)}</span></div>` : '';
-  const bookCfg = getBookingConfig(b.category);
-  const primaryAction = bookCfg
-    ? `<button type="button" class="deal-btn" data-book="${esc(b.name)}">${icon('calendar')} ${esc(bookCfg.cta)}</button>`
-    : `<button type="button" class="deal-btn" data-enquiry="${esc(b.name)}">${icon('quote')} ${esc(t('getBestDeal'))}</button>`;
-  return `<article class="business-card ${selectedBusiness === b.name ? 'card-selected' : ''}" data-business="${esc(b.name)}">
+  return `<article class="business-card ${selectedBusiness === b.id ? 'card-selected' : ''}" data-business="${esc(b.id)}">
     <div class="business-image">${photo(b, 780)}
-      <span class="rank-badge"><b>#${Number(b.rank)}</b> · ${esc(catLabel(b.category))}</span>
-      <button class="save-button ${isSaved ? 'saved' : ''}" aria-label="Save ${esc(b.name)}" aria-pressed="${isSaved}" data-save="${esc(b.name)}">${icon('heart')}</button>
+      <span class="rank-badge ${b.sample ? 'sample-badge' : ''}">${b.sample ? `<b>${esc(t('sample'))}</b> · ` : ''}${esc(catLabel(b.category))}</span>
+      <button class="save-button ${isSaved ? 'saved' : ''}" aria-label="Save ${esc(b.name)}" aria-pressed="${isSaved}" data-save="${esc(b.id)}">${icon('heart')}</button>
     </div>
-    <div class="biz-topline"><h3>${esc(b.name)} ${verifiedPill}</h3><span class="biz-rating">${icon('star')}<b>${esc(stats.rating)}</b> (${stats.reviews})</span></div>
-    <p class="biz-meta">${esc(town)}, ${esc(km)} <span class="biz-open">${esc(b.open)}</span></p>
+    <div class="biz-topline"><h3>${esc(b.name)}</h3><span class="biz-rating">${rating}</span></div>
+    <p class="biz-meta">${esc(where)}${b.open ? ` <span class="biz-open">${esc(b.open)}</span>` : ''}</p>
     ${offerRow}
     <div class="biz-quick-actions">
-      <button type="button" data-call="${esc(b.name)}">${icon('phone')} ${esc(t('call'))}</button>
-      <a target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>
-      ${primaryAction}
+      ${cardActions(b)}
     </div>
-    <div class="biz-bottom"><span class="score"><b>${Number(b.score)}</b> ${esc(t('kohomadaScore'))}</span>
-      <a class="icon-btn" aria-label="Directions to ${esc(b.name)}" title="${esc(t('directions'))}" target="_blank" rel="noopener" href="${directionsUrl(b.coords)}">${icon('route')}</a>
-      <button class="btn btn-soft" data-profile="${esc(b.name)}">${esc(t('viewProfile'))}</button></div>
+    <div class="biz-bottom"><span class="score">${b.sample ? `<b>${Number(b.score)}</b> ${esc(t('kohomadaScore'))}` : ''}</span>
+      <a class="icon-btn" aria-label="Directions to ${esc(b.name)}" title="${esc(t('directions'))}" target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')}</a>
+      <button class="btn btn-soft" data-profile="${esc(b.id)}">${esc(t('viewProfile'))}</button></div>
   </article>`;
+}
+
+/** With only a town chosen, the town simply has no listings yet; otherwise the filters are too narrow. */
+function emptyDirectory(town) {
+  const onlyTown = town && !activeCategory && !activeQuery && !Object.values(quickFilters).some(Boolean);
+  const [title, text, id, label] = onlyTown
+    ? [t('noTownTitle').replace('{town}', town), t('noTownSub'), 'emptyRegister', t('listBizBtn')]
+    : [t('noMatchesTitle'), t('noMatchesSub'), 'resetFilters', t('clearFilters')];
+  return `<div class="no-results">${art('more')}<h3>${esc(title)}</h3><p>${esc(text)}</p><button class="btn btn-purple" id="${id}">${esc(label)}</button></div>`;
 }
 
 function renderBusinesses() {
   const words = queryWords(activeQuery), town = townSelect.value;
   const searchTown = Object.keys(townCenters).find(name => words.includes(name.toLowerCase()));
-  const chosenTown = searchTown || (userCoords ? '' : town);
-  const chosenDistrict = !chosenTown && !userCoords ? districtSelect.value : '';
+  const chosenTown = searchTown || town;
+  const chosenDistrict = !chosenTown ? districtSelect.value : '';
   const stem = activeCategory.toLowerCase().replace(/s$/, '');
-  let rows = businesses.filter(b => {
+  const rows = businesses.filter(b => {
     const haystack = `${b.name} ${b.category} ${b.place} ${b.services}`.toLowerCase();
     return (!activeCategory || activeCategory === 'More services' || b.category.toLowerCase().includes(stem))
       && (!chosenTown || b.place.toLowerCase().startsWith(chosenTown.toLowerCase()))
-      && (!chosenDistrict || districtOf[b.place.split(' · ')[0]] === chosenDistrict)
-      && (!quickFilters.verified || b.verified)
+      && (!chosenDistrict || districtOf[townOf(b)] === chosenDistrict)
+      && (!quickFilters.real || !b.sample)
       && (!quickFilters.topRated || parseFloat(b.rating) >= 4.8)
       && (!quickFilters.offers || Boolean(b.offer))
       && words.every(word => haystack.includes(word));
   });
-  if (userCoords) rows = rows.map(b => ({ ...b, distance: distanceKm(userCoords, b.coords) }));
-  if (sortMode === 'near') rows.sort((a, b) => (a.distance ?? listedKm(a)) - (b.distance ?? listedKm(b)));
-  else if (sortMode === 'popular') rows.sort((a, b) => Number(b.reviews) - Number(a.reviews));
-  else rows.sort((a, b) => a.rank - b.rank);
+  // Real listings always come before samples; within each group the chosen sort applies.
+  const compare = {
+    near: (a, b) => listedKm(a) - listedKm(b),
+    popular: (a, b) => (b.reviews || 0) - (a.reviews || 0),
+    top: (a, b) => (a.rank || 0) - (b.rank || 0)
+  }[sortMode];
+  rows.sort((a, b) => Number(a.sample) - Number(b.sample) || compare(a, b));
 
   const visible = showAll || directoryView !== 'list' ? rows : rows.slice(0, PAGE);
   businessGrid.innerHTML = visible.map(businessCard).join('')
-    || `<div class="no-results">${art('more')}<h3>${esc(t('noMatchesTitle'))}</h3><p>${esc(t('noMatchesSub'))}</p><button class="btn btn-purple" id="resetFilters">${esc(t('clearFilters'))}</button></div>`;
+    || emptyDirectory(chosenTown);
 
   $('#directoryTown').textContent = chosenTown || t('yourArea');
-  $('#resultCount').textContent = `${rows.length} ${rows.length === 1 ? t('placesSingular') : t('placesPlural')}`;
+  const realCount = rows.filter(b => !b.sample).length, sampleCount = rows.length - realCount;
+  $('#resultCount').textContent = `${realCount} ${realCount === 1 ? t('placesSingular') : t('placesPlural')}${sampleCount ? ` · ${t('sampleCount').replace('{count}', sampleCount)}` : ''}`;
   $('#activeFilters').innerHTML = [
     activeCategory && ['category', catLabel(activeCategory)],
     activeQuery && ['query', `“${activeQuery}”`],
-    quickFilters.verified && ['verified', t('qfVerified')],
+    quickFilters.real && ['real', t('qfReal')],
     quickFilters.topRated && ['topRated', t('qfTopRated')],
     quickFilters.offers && ['offers', t('qfOffers')]
   ].filter(Boolean)
@@ -274,19 +275,20 @@ function renderBusinesses() {
   more.textContent = showAll ? t('showFewer') : `${t('showAll')} (${rows.length})`;
 
   $$('[data-save]', businessGrid).forEach(button => button.onclick = () => {
-    const name = button.dataset.save;
-    saved.has(name) ? saved.delete(name) : saved.add(name);
+    const id = button.dataset.save;
+    if (!saved.delete(id)) saved.add(id);
     writeStore('kohomada-saved', [...saved]);
-    button.classList.toggle('saved', saved.has(name));
-    button.setAttribute('aria-pressed', String(saved.has(name)));
+    button.classList.toggle('saved', saved.has(id));
+    button.setAttribute('aria-pressed', String(saved.has(id)));
     syncSavedBadge();
-    toast(saved.has(name) ? 'Saved to your local favourites' : 'Removed from your favourites');
+    toast(saved.has(id) ? 'Saved to your local favourites' : 'Removed from your favourites');
   });
   $$('[data-profile]', businessGrid).forEach(button => button.onclick = () => openProfile(button.dataset.profile));
   $$('[data-call]', businessGrid).forEach(button => button.onclick = () => showPhoneModal(button.dataset.call));
   $$('[data-enquiry]', businessGrid).forEach(button => button.onclick = () => openEnquiry(button.dataset.enquiry));
   $$('[data-book]', businessGrid).forEach(button => button.onclick = () => openBookingModal(button.dataset.book));
   $$('[data-business]', businessGrid).forEach(card => card.onmouseenter = () => window.dispatchEvent(new CustomEvent('map-highlight', { detail: card.dataset.business })));
+  $('#emptyRegister')?.addEventListener('click', openRegistration);
   $('#resetFilters')?.addEventListener('click', () => {
     activeCategory = '';
     Object.keys(quickFilters).forEach(k => toggleQuickFilter(k, false, false));
@@ -300,9 +302,8 @@ function renderBusinesses() {
   $('#mapShell').hidden = directoryView === 'list';
   if (window.renderLeafletMap && directoryView !== 'list') {
     $('#mapShell').classList.remove('map-unavailable');
-    window.renderLeafletMap(rows, userCoords || townCenters[chosenTown] || townCenters.Panadura);
+    window.renderLeafletMap(rows.filter(b => b.coords), townCenters[chosenTown] || townCenters[DEFAULT_TOWN]);
   }
-  updateHeroSpotlight(rows[0] || businesses[0]);
   motionApi?.animateCards?.('#businessGrid .business-card');
 }
 
@@ -314,18 +315,6 @@ function toggleQuickFilter(key, force, rerender = true) {
 }
 $$('[data-qf]').forEach(btn => btn.onclick = () => toggleQuickFilter(btn.dataset.qf));
 
-function updateHeroSpotlight(biz) {
-  const card = $('#heroSpotlight');
-  if (!card || !biz) return;
-  const townName = biz.place.split(' · ')[0];
-  card.dataset.spotlight = biz.name;
-  card.innerHTML = `<span class="float-badge">${icon('star')} ${esc(biz.rating)}</span><span class="float-copy"><b>${esc(biz.name)}</b><small>${esc(townName)} · ${esc(biz.open)}</small></span><svg class="i float-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>`;
-}
-$('#heroSpotlight')?.addEventListener('click', () => {
-  const name = $('#heroSpotlight').dataset.spotlight || businesses[0]?.name;
-  if (name) openProfile(name);
-});
-
 function syncSavedBadge() {
   const pill = $('#savedBtn'), count = $('#savedCount');
   if (!pill || !count) return;
@@ -333,14 +322,14 @@ function syncSavedBadge() {
   pill.classList.toggle('has-saved', saved.size > 0);
 }
 $('#savedBtn')?.addEventListener('click', () => {
-  const items = businesses.filter(b => saved.has(b.name));
+  const items = businesses.filter(b => saved.has(b.id));
   if (!items.length) {
     openModal('Your saved favourites', 'Tap the heart on any local business to save it here for quick access.');
     return;
   }
   openModal(`Saved favourites (${items.length})`, 'Quick access to the local places you’ve bookmarked.');
   $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<div class="saved-list">${items.map(b => `<button class="saved-item" data-saved-open="${esc(b.name)}"><span><b>${esc(b.name)}</b><small>${esc(b.category)} · ${esc(b.place.split(' · ')[0])}</small></span>${icon('arrow')}</button>`).join('')}</div>`;
+  $('#modalExtra').innerHTML = `<div class="saved-list">${items.map(b => `<button class="saved-item" data-saved-open="${esc(b.id)}"><span><b>${esc(b.name)}</b><small>${esc(b.category)} · ${esc(b.place.split(' · ')[0])}</small></span>${icon('arrow')}</button>`).join('')}</div>`;
   $$('[data-saved-open]', $('#modalExtra')).forEach(btn => btn.onclick = () => openProfile(btn.dataset.savedOpen));
 });
 syncSavedBadge();
@@ -387,8 +376,8 @@ function syncTownWelcome(place = navbarLocation) {
   const dist = districtOf[activePlace];
   if (subEl) {
     subEl.textContent = currentLang === 'si'
-      ? `${dist ? `${dist} දිස්ත්‍රික්කය · ` : ''}${activePlace} අවට විශේෂ වට්ටම් සහ ජනප්‍රිය ව්‍යාපාර සොයාගන්න.`
-      : `${dist ? `${dist} District · ` : ''}Discover local spots, top discounts, and trusted businesses in ${activePlace}.`;
+      ? `${dist ? `${dist} දිස්ත්‍රික්කය · ` : ''}${activePlace} අවට ව්‍යාපාර සහ සේවා සොයාගන්න.`
+      : `${dist ? `${dist} District · ` : ''}Discover local spots and businesses in ${activePlace}.`;
   }
 }
 function syncNavbarLocation(value = navbarLocation) {
@@ -402,7 +391,6 @@ function setTown(town, announce = true) {
   if (town) districtSelect.value = districtOf[town];
   populateTownOptions(districtSelect.value, town);
   syncNavbarLocation(town);
-  userCoords = null;
   showAll = false;
   renderBusinesses();
   renderShowcaseTopScores();
@@ -470,7 +458,6 @@ function openLocationPicker() {
       districtSelect.value = mDist.value;
       populateTownOptions(mDist.value, '');
       syncNavbarLocation(mDist.value);
-      userCoords = null;
       showAll = false;
       renderBusinesses();
       toast(t('showingTown').replace('{town}', mDist.value));
@@ -509,7 +496,7 @@ function showSuggestions() {
     const words = queryWords(q);
     const matches = businesses.filter(b => words.every(word => `${b.name} ${b.category} ${b.services} ${b.place}`.toLowerCase().includes(word))).slice(0, 4);
     const kinds = [...new Set(businesses.map(b => b.category))].filter(category => category.toLowerCase().includes(q));
-    html = kinds.map(category => row(category, 'list', 'Category')).join('') + matches.map(b => row(b.name, 'store', `${b.category}, ${b.place.split(' · ')[0]}`)).join('')
+    html = kinds.map(category => row(category, 'list', 'Category')).join('') + matches.map(b => row(b.name, 'store', `${b.sample ? `${t('sample')} · ` : ''}${b.category}, ${townOf(b)}`)).join('')
       || '<p>No exact match yet. Try a category or service.</p>';
   }
   suggestionBox.innerHTML = html;
@@ -552,195 +539,95 @@ window.addEventListener('leaflet-ready', renderBusinesses);
 window.addEventListener('leaflet-failed', () => $('#mapShell').classList.add('map-unavailable'));
 
 /* ---------- Call & Quick Quote (Get Best Deal) ---------- */
-function showPhoneModal(name) {
-  const b = businesses.find(item => item.name === name);
-  if (!b) return;
-  const phone = b.phone || '038 224 1900';
-  openModal(`Call ${b.name}`, `${b.address || b.place.split(' · ')[0]} · ${b.open}`);
+function showPhoneModal(id) {
+  const b = findBusiness(id);
+  if (!b || b.sample) return;
+  openModal(`Call ${b.name}`, fullAddress(b));
   $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<div class="profile-facts" style="grid-template-columns:1fr"><div><dt>Phone number</dt><dd>${esc(phone)}</dd></div></div>
+  $('#modalExtra').innerHTML = `<div class="profile-facts" style="grid-template-columns:1fr"><div><dt>Phone number</dt><dd>${esc(b.phone)}</dd></div></div>
     <div style="display:grid;gap:8px;margin-top:12px">
-      <a class="btn btn-purple" href="tel:${esc(phone.replace(/\s+/g, ''))}">${icon('phone')} Call ${esc(phone)}</a>
-      <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} Chat on WhatsApp</a>
+      <a class="btn btn-purple" href="tel:${esc(b.phone.replace(/\s+/g, ''))}">${icon('phone')} Call ${esc(b.phone)}</a>
+      ${b.whatsapp ? `<a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} Chat on WhatsApp</a>` : ''}
     </div>`;
 }
 
-function openEnquiry(name, serviceName = '') {
-  const b = businesses.find(item => item.name === name);
-  if (!b) return;
-  openModal(`Get Best Deal · ${b.name}`, 'Share your requirement to receive a quick quote or callback directly from this business.');
+/** Enquiries and bookings are messages the visitor sends from their own WhatsApp; the site stores nothing. */
+function openEnquiry(id) {
+  const b = findBusiness(id);
+  if (!b || b.sample) return;
+  if (!b.whatsapp) { showPhoneModal(id); return; }
+  openModal(`${t('getBestDeal')} · ${b.name}`, t('waFormSub'));
   $('#modalOk').hidden = true;
   $('#modalExtra').innerHTML = `<form id="enquiryForm" class="registration-form">
-    <label>Your name<input name="customer" required maxlength="60" placeholder="e.g. Nimal Silva"></label>
-    <label>Mobile / WhatsApp number<input name="phone" required maxlength="20" placeholder="e.g. 077 123 4567"></label>
-    <label>What are you looking for?<input name="note" required maxlength="140" value="${esc(serviceName)}" placeholder="e.g. Weekend appointment or price quote"></label>
-    <button class="btn btn-purple" type="submit">${icon('quote')} Send enquiry</button></form>`;
+    <label>${esc(t('formYourName'))}<input name="customer" required maxlength="60" placeholder="e.g. Nimal Silva"></label>
+    <label>${esc(t('formLookingFor'))}<input name="note" required maxlength="140"></label>
+    <button class="btn btn-purple" type="submit">${icon('whatsapp')} ${esc(t('waContinue'))}</button></form>`;
   $('#enquiryForm').onsubmit = event => {
     event.preventDefault();
     const data = new FormData(event.target);
-    const lead = {
-      business: b.name,
-      customer: String(data.get('customer')).trim(),
-      phone: String(data.get('phone')).trim(),
-      note: String(data.get('note')).trim(),
-      time: 'Just now'
-    };
-    writeStore(leadsStoreKey, [lead, ...readStore(leadsStoreKey)].slice(0, 12));
-    closeModal();
-    toast(`Enquiry sent to ${b.name}!`);
+    continueOnWhatsApp(b, [
+      t('waGreeting').replace('{name}', b.name),
+      `${t('formLookingFor')} ${String(data.get('note')).trim()}`,
+      `${t('formYourName')}: ${String(data.get('customer')).trim()}`
+    ].join('\n'));
   };
 }
 
-/* ---------- Category-Tailored Appointment & Booking System ---------- */
+/** A date as YYYY-MM-DD in the visitor's own time zone. */
 function todayIso(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().split('T')[0];
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function openBookingModal(name, preselectedItem = '') {
-  const b = businesses.find(item => item.name === name);
-  if (!b) return;
-  const cfg = getBookingConfig(b.category) || {
-    cta: 'Book appointment',
-    title: 'Book an appointment',
-    subtitle: 'Choose your preferred date and time slot.',
-    slots: ['10:00 am', '12:00 pm', '2:30 pm', '5:00 pm']
-  };
-  const services = (b.catalogue || []).map(item => item.name);
-  const serviceOptions = services.map(s => `<option ${s === preselectedItem ? 'selected' : ''}>${esc(s)}</option>`).join('');
-  let customFields = '';
-
-  if (b.category === 'Barber shops') {
-    customFields = `
-      <label>Grooming service<select name="detail1">${serviceOptions}</select></label>
-      <div class="booking-row-2">
-        <label>Preferred barber<select name="detail2"><option>Any available</option><option>Kasun (Senior)</option><option>Dinesh (Fade specialist)</option><option>Ruwan</option></select></label>
-        <label>Date<input type="date" name="date" required min="${todayIso()}" value="${todayIso()}"></label>
-      </div>`;
-  } else if (b.category === 'Restaurants') {
-    customFields = `
-      <div class="booking-row-2">
-        <label>Party size<select name="detail1"><option>2 guests</option><option>1 guest</option><option>4 guests</option><option>6 guests</option><option>8+ guests</option></select></label>
-        <label>Seating<select name="detail2"><option>Indoor AC</option><option>Outdoor / Garden</option><option>Window table</option><option>Family booth</option></select></label>
-      </div>
-      <div class="booking-row-2">
-        <label>Date<input type="date" name="date" required min="${todayIso()}" value="${todayIso()}"></label>
-        <label>Special note (optional)<input name="extra" maxlength="80" placeholder="Birthday, high chair…"></label>
-      </div>`;
-  } else if (b.category === 'Beauty salons') {
-    customFields = `
-      <label>Treatment / Service<select name="detail1">${serviceOptions}</select></label>
-      <div class="booking-row-2">
-        <label>Stylist preference<select name="detail2"><option>Any senior stylist</option><option>Nadeesha</option><option>Hashini</option></select></label>
-        <label>Date<input type="date" name="date" required min="${todayIso()}" value="${todayIso()}"></label>
-      </div>`;
-  } else if (b.category === 'Vehicle services') {
-    customFields = `
-      <label>Service required<select name="detail1">${serviceOptions}</select></label>
-      <div class="booking-row-2">
-        <label>Vehicle type<select name="detail2"><option>Car / Sedan</option><option>SUV / Van</option><option>Motorbike</option><option>Three-wheeler</option></select></label>
-        <label>Vehicle number<input name="extra" required maxlength="18" placeholder="e.g. WP CAB-1234"></label>
-      </div>
-      <label>Drop-off date<input type="date" name="date" required min="${todayIso()}" value="${todayIso()}"></label>`;
-  } else if (b.category === 'Hotels') {
-    customFields = `
-      <label>Room type<select name="detail1">${serviceOptions}</select></label>
-      <div class="booking-row-2">
-        <label>Check-in<input type="date" name="date" required min="${todayIso()}" value="${todayIso(1)}"></label>
-        <label>Check-out<input type="date" name="checkout" required min="${todayIso(1)}" value="${todayIso(2)}"></label>
-      </div>
-      <div class="booking-row-2">
-        <label>Guests<select name="detail2"><option>2 adults</option><option>1 adult</option><option>2 adults, 1 child</option><option>4 guests</option></select></label>
-        <label>Meal plan<select name="extra"><option>Bed &amp; Breakfast</option><option>Room Only</option><option>Half Board</option></select></label>
-      </div>`;
-  } else {
-    customFields = `
-      <label>Session / Option<select name="detail1">${serviceOptions || '<option>Standard appointment</option>'}</select></label>
-      <label>Date<input type="date" name="date" required min="${todayIso()}" value="${todayIso()}"></label>`;
-  }
-
-  const slotHtml = cfg.slots ? `
-    <div>
-      <small style="display:block;margin-bottom:6px;font-weight:600;color:var(--ink)">Select time slot</small>
-      <div class="slot-picker" role="group" aria-label="Available time slots">
-        ${cfg.slots.map((slot, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-slot="${esc(slot)}">${esc(slot)}</button>`).join('')}
-      </div>
-    </div>` : '';
-
-  openModal(`${cfg.title} · ${b.name}`, cfg.subtitle);
+function openBookingModal(id) {
+  const b = findBusiness(id);
+  if (!b || b.sample) return;
+  if (!b.whatsapp) { showPhoneModal(id); return; }
+  const cfg = getBookingConfig(b.category);
+  if (!cfg) { openEnquiry(id); return; }
+  const dateField = (name, label, offset) => `<label>${esc(label)}<input type="date" name="${name}" required min="${todayIso(offset)}" value="${todayIso(offset)}"></label>`;
+  openModal(`${cfg.cta} · ${b.name}`, t('waFormSub'));
   $('#modalOk').hidden = true;
   $('#modalExtra').innerHTML = `<form id="bookingForm" class="registration-form">
-    ${customFields}
-    ${slotHtml}
-    <div class="booking-row-2">
-      <label>Your name<input name="customer" required maxlength="60" placeholder="e.g. Nimal Silva"></label>
-      <label>Mobile / WhatsApp<input name="phone" required maxlength="20" placeholder="e.g. 077 123 4567"></label>
-    </div>
-    <button class="btn btn-purple" type="submit">${icon('calendar')} Send ${esc(cfg.cta.toLowerCase())} request</button>
+    <label>${esc(t('formBookingFor'))}<input name="detail" required maxlength="100"></label>
+    ${cfg.slots ? dateField('date', t('formDate'), 0) : `<div class="booking-row-2">${dateField('date', t('formCheckIn'), 0)}${dateField('checkout', t('formCheckOut'), 1)}</div>`}
+    ${cfg.slots ? `<div>
+      <small style="display:block;margin-bottom:6px;font-weight:600;color:var(--ink)">${esc(t('formTime'))}</small>
+      <div class="slot-picker" role="group" aria-label="${esc(t('formTime'))}">
+        ${cfg.slots.map((slot, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-slot="${esc(slot)}">${esc(slot)}</button>`).join('')}
+      </div>
+    </div>` : ''}
+    <label>${esc(t('formYourName'))}<input name="customer" required maxlength="60" placeholder="e.g. Nimal Silva"></label>
+    <button class="btn btn-purple" type="submit">${icon('whatsapp')} ${esc(t('waContinue'))}</button>
   </form>`;
 
   const form = $('#bookingForm');
-  let selectedSlot = cfg.slots ? cfg.slots[0] : 'Check-in 2:00 pm';
+  let selectedSlot = cfg.slots?.[0];
   $$('[data-slot]', form).forEach(btn => btn.onclick = () => {
     selectedSlot = btn.dataset.slot;
     $$('[data-slot]', form).forEach(el => el.classList.toggle('active', el.dataset.slot === selectedSlot));
   });
-
+  // Check-out must be after check-in.
+  if (form.elements.checkout) form.elements.date.onchange = () => {
+    const next = new Date(`${form.elements.date.value}T12:00:00`);
+    if (Number.isNaN(next.getTime())) return;
+    next.setDate(next.getDate() + 1);
+    form.elements.checkout.min = next.toISOString().slice(0, 10);
+    if (form.elements.checkout.value < form.elements.checkout.min) form.elements.checkout.value = form.elements.checkout.min;
+  };
   form.onsubmit = event => {
     event.preventDefault();
     const data = new FormData(form);
-    const detail1 = String(data.get('detail1') || '').trim();
-    const detail2 = String(data.get('detail2') || '').trim();
-    const extra = String(data.get('extra') || '').trim();
-    const date = String(data.get('date') || todayIso());
-    const checkout = String(data.get('checkout') || '');
-    const customer = String(data.get('customer') || '').trim();
-    const phone = String(data.get('phone') || '').trim();
-    const ref = `KH-${Math.floor(1000 + Math.random() * 9000)}`;
-    const summaryParts = [detail1, detail2, extra].filter(Boolean);
-    const schedule = checkout ? `${date} → ${checkout}` : `${date} · ${selectedSlot}`;
-
-    const booking = {
-      ref,
-      business: b.name,
-      category: b.category,
-      town: b.place.split(' · ')[0],
-      customer,
-      phone,
-      schedule,
-      summary: summaryParts.join(' · '),
-      status: 'Pending confirmation'
-    };
-    writeStore(bookingsStoreKey, [booking, ...readStore(bookingsStoreKey)].slice(0, 20));
-    syncBookingsBadge();
-    renderDashboardBookings();
-
-    openModal('Booking request sent', `Your request has been sent to ${b.name}. They will confirm your slot shortly — track live status in Your bookings.`);
-    $('#modalOk').hidden = true;
-    $('#modalExtra').innerHTML = `<div class="booking-ticket">
-      <div class="booking-ticket-head"><b>${esc(b.name)}</b><span class="booking-status status-pending">Pending confirmation · ${esc(ref)}</span></div>
-      <dl>
-        <div><dt>Schedule</dt><dd>${esc(schedule)}</dd></div>
-        <div><dt>Details</dt><dd>${esc(booking.summary)}</dd></div>
-        <div><dt>Guest</dt><dd>${esc(customer)} (${esc(phone)})</dd></div>
-      </dl>
-    </div>
-    <div style="display:grid;gap:8px;margin-top:14px">
-      <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b, `Hi ${b.name}, I sent a booking request on Kohomada.lk (Ref: ${ref}) for ${schedule} — ${booking.summary}. Please confirm availability.`)}">${icon('whatsapp')} Follow up on WhatsApp</a>
-      <button class="btn btn-white" type="button" id="closeTicketBtn">Done</button>
-    </div>`;
-    $('#closeTicketBtn').onclick = closeModal;
-    toast(`Request ${ref} sent — awaiting business confirmation`);
+    continueOnWhatsApp(b, [
+      t('waGreeting').replace('{name}', b.name),
+      `${t('formBookingFor')} ${String(data.get('detail')).trim()}`,
+      data.get('checkout')
+        ? `${t('formCheckIn')}: ${data.get('date')}\n${t('formCheckOut')}: ${data.get('checkout')}`
+        : `${t('formDate')}: ${data.get('date')}, ${selectedSlot}`,
+      `${t('formYourName')}: ${String(data.get('customer')).trim()}`
+    ].join('\n'));
   };
-}
-
-function syncBookingsBadge() {
-  const pill = $('#bookingsBtn'), count = $('#bookingsCount');
-  if (!pill || !count) return;
-  const total = readStore(bookingsStoreKey).length;
-  count.textContent = String(total);
-  pill.classList.toggle('has-bookings', total > 0);
 }
 
 function statusClass(status) {
@@ -749,58 +636,27 @@ function statusClass(status) {
   return 'status-pending';
 }
 
-function openMyBookingsModal() {
-  const list = readStore(bookingsStoreKey);
-  if (!list.length) {
-    openModal('Your bookings', 'You haven’t requested any appointments yet. Pick a barber, restaurant, salon, vehicle service, or hotel to send a booking request.');
-    return;
-  }
-  openModal(`Your bookings (${list.length})`, 'Track confirmation status from each business or cancel a request.');
-  $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<div class="booking-list">${list.map(item => `<article class="booking-item">
-    <div class="booking-item-top"><b>${esc(item.business)}</b><span class="booking-status ${statusClass(item.status)}">${esc(item.status)} · ${esc(item.ref)}</span></div>
-    <p>${esc(item.schedule)}</p>
-    <p>${esc(item.summary)}</p>
-    <div class="booking-item-actions">
-      <button type="button" class="btn btn-soft" style="min-height:32px;padding:0 12px" data-book-open="${esc(item.business)}">View business</button>
-      <button type="button" class="booking-cancel" data-book-cancel="${esc(item.ref)}">${item.status === 'Pending confirmation' ? 'Cancel request' : 'Remove'}</button>
-    </div>
-  </article>`).join('')}</div>`;
-  $$('[data-book-open]', $('#modalExtra')).forEach(btn => btn.onclick = () => openProfile(btn.dataset.bookOpen));
-  $$('[data-book-cancel]', $('#modalExtra')).forEach(btn => btn.onclick = () => {
-    const ref = btn.dataset.bookCancel;
-    writeStore(bookingsStoreKey, readStore(bookingsStoreKey).filter(b => b.ref !== ref));
-    syncBookingsBadge();
-    renderDashboardBookings();
-    toast(`Booking ${ref} cancelled`);
-    openMyBookingsModal();
-  });
-}
-$('#bookingsBtn')?.addEventListener('click', openMyBookingsModal);
-syncBookingsBadge();
+$('#bookingsBtn')?.addEventListener('click', () => openModal(t('bookingsTitle'), t('bookingsText')));
 
 /* ---------- Business Profile Sub-Page ---------- */
 const profileView = $('#profileView'), profileContainer = $('#profileContainer');
-let activeProfileName = '', activeProfileTab = 'overview', reviewStarFilter = 'all';
+let activeProfileId = '', activeProfileTab = 'overview', reviewStarFilter = 'all';
 
-function getReviewsFor(b) {
-  const custom = readObjStore(reviewsStoreKey)[b.name] || [];
-  const samples = (b.sampleReviews || []).map((r, i) => ({
-    id: `${b.name}-sample-${i}`,
-    tags: i === 0 ? ['Friendly staff', 'Great quality'] : ['Fair pricing', 'Fast service'],
-    helpful: i === 0 ? 4 : 2,
-    ...r
-  }));
-  return [...custom, ...samples];
-}
+/** Only samples have reviews, and those are fictional. Collecting real ones is not built yet. */
+const getReviewsFor = b => (b.sampleReviews || []).map((r, i) => ({
+  id: `${b.id}-review-${i}`,
+  tags: i === 0 ? ['Friendly staff', 'Great quality'] : ['Fair pricing', 'Fast service'],
+  helpful: i === 0 ? 4 : 2,
+  ...r
+}));
 
-function openProfile(name, tab = 'overview') {
-  const b = businesses.find(item => item.name === name);
-  if (!b) { openModal(name, 'This fictional demo listing does not have a full profile yet.'); return; }
+function openProfile(id, tab = 'overview') {
+  const b = findBusiness(id);
+  if (!b) { toast(t('listingGone')); return; }
   closeModal();
   closeMenu();
   if (!customerHome.hidden) savedScroll = window.scrollY;
-  activeProfileName = b.name;
+  activeProfileId = b.id;
   activeProfileTab = tab;
   customerHome.hidden = true;
   dashboardView.hidden = true;
@@ -812,13 +668,11 @@ function openProfile(name, tab = 'overview') {
 }
 
 function renderProfilePage(b) {
-  const town = b.place.split(' · ')[0];
-  const isSaved = saved.has(b.name);
+  const isSaved = saved.has(b.id);
   const allReviews = getReviewsFor(b);
-  const stats = getBusinessStats(b);
-  const totalReviews = stats.reviews;
+  const totalReviews = Number(b.reviews) || 0;
   const bookCfg = getBookingConfig(b.category);
-  const tabHtml = renderProfileTabContent(b, allReviews, stats);
+  const tabHtml = renderProfileTabContent(b, allReviews);
 
   profileContainer.innerHTML = `
     <div class="profile-crumb">
@@ -833,26 +687,28 @@ function renderProfilePage(b) {
     <section class="profile-hero-card">
       <div class="profile-hero-copy">
         <div class="profile-badges">
-          ${b.verified ? `<span class="profile-tag tag-verified">${icon('check')} ${esc(t('kohomadaVerified'))}</span>` : ''}
-          <span class="profile-tag tag-rank">#${Number(b.rank)} · ${esc(catLabel(b.category))}</span>
+          ${b.sample ? `<span class="profile-tag sample-badge">${esc(t('sampleListing'))}</span>` : `<span class="profile-tag tag-verified">${esc(t('newListing'))}</span>`}
+          <span class="profile-tag tag-rank">${b.sample ? `#${Number(b.rank)} · ` : ''}${esc(catLabel(b.category))}</span>
           ${b.years ? `<span class="profile-tag">${Number(b.years)} yrs</span>` : ''}
         </div>
         <h1>${esc(b.name)}</h1>
-        <div class="profile-submeta">
-          <span class="profile-rating-pill">${icon('star')} ${esc(stats.rating)}</span>
+        ${b.sample ? `<div class="profile-submeta">
+          <span class="profile-rating-pill">${icon('star')} ${esc(b.rating)}</span>
           <span>${totalReviews} ${esc(t('tabReviews'))}</span>
           <span>·</span>
           <span class="biz-open">${esc(b.open)}</span>
           <span>·</span>
           <span><b>${Number(b.score)}</b> ${esc(t('kohomadaScore'))}</span>
-        </div>
-        <p class="profile-address">${icon('pin')} ${esc(b.address || `${town}, Sri Lanka`)}</p>
+        </div>` : ''}
+        <p class="profile-address">${icon('pin')} ${esc(fullAddress(b))}</p>
         <div class="profile-action-bar">
-          ${bookCfg ? `<button class="btn btn-purple" id="profBook">${icon('calendar')} ${esc(bookCfg.cta)}</button>` : ''}
-          <button class="btn ${bookCfg ? 'btn-white' : 'btn-purple'}" id="profCall">${icon('phone')} ${esc(b.phone || t('call'))}</button>
-          <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>
-          <button class="btn btn-white" id="profEnquire">${icon('quote')} ${esc(t('getBestDeal'))}</button>
-          <a class="btn btn-white" target="_blank" rel="noopener" href="${directionsUrl(b.coords)}">${icon('route')} ${esc(t('directions'))}</a>
+          ${bookCfg && (b.sample || b.whatsapp) ? `<button class="btn btn-purple" id="profBook"${sampleLock(b)}>${icon('calendar')} ${esc(bookCfg.cta)}</button>` : ''}
+          <button class="btn ${bookCfg && (b.sample || b.whatsapp) ? 'btn-white' : 'btn-purple'}" id="profCall"${sampleLock(b)}>${icon('phone')} ${esc(b.phone || t('call'))}</button>
+          ${b.whatsapp
+            ? `<a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>`
+            : b.sample ? `<button class="btn btn-whatsapp"${sampleLock(b)}>${icon('whatsapp')} ${esc(t('whatsapp'))}</button>` : ''}
+          ${b.sample || b.whatsapp ? `<button class="btn btn-white" id="profEnquire"${sampleLock(b)}>${icon('quote')} ${esc(t('getBestDeal'))}</button>` : ''}
+          <a class="btn btn-white" target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')} ${esc(t('directions'))}</a>
           <button class="btn btn-white" id="profSave" aria-pressed="${isSaved}">${icon('heart')} ${isSaved ? esc(t('saved')) : esc(t('save'))}</button>
           <button class="btn btn-white" id="profShare">${icon('share')} ${esc(t('share'))}</button>
         </div>
@@ -861,30 +717,30 @@ function renderProfilePage(b) {
     </section>
 
     <nav class="profile-tabs" role="tablist" aria-label="Business sections">
-      ${[
+      ${(b.sample ? [
         ['overview', t('tabOverview')],
         ['catalogue', `${t('tabServices')} (${(b.catalogue || []).length})`],
         ['photos', `${t('tabPhotos')} (${(b.gallery || [b.img]).length})`],
         ['reviews', `${t('tabReviews')} (${totalReviews})`],
         ['offers', b.offer ? `${t('tabOffers')} (1)` : t('tabOffers')]
-      ].map(([id, label]) => `<button role="tab" aria-selected="${activeProfileTab === id}" class="${activeProfileTab === id ? 'tab-active' : ''}" data-ptab="${id}">${label}</button>`).join('')}
+      ] : [['overview', t('tabOverview')]]).map(([id, label]) => `<button role="tab" aria-selected="${activeProfileTab === id}" class="${activeProfileTab === id ? 'tab-active' : ''}" data-ptab="${id}">${label}</button>`).join('')}
     </nav>
 
     <div class="profile-body">
       <div class="profile-main">${tabHtml}</div>
       <aside class="profile-side">
         <div class="quick-quote-box">
-          <h3>${bookCfg ? esc(bookCfg.title) : 'Need a quick price or slot?'}</h3>
-          <p>${bookCfg ? esc(bookCfg.subtitle) : `Send a free enquiry to ${esc(b.name)} and get a response via call or WhatsApp.`}</p>
-          ${bookCfg
-            ? `<button class="btn btn-purple" id="sideBook">${icon('calendar')} ${esc(bookCfg.cta)}</button>`
-            : `<button class="btn btn-purple" id="sideEnquire">${icon('quote')} Get Best Deal</button>`}
+          <h3>${esc(b.sample ? t('sampleListing') : bookCfg ? bookCfg.cta : t('getBestDeal'))}</h3>
+          <p>${esc(b.sample ? t('sampleNoContact') : b.whatsapp ? t('waFormSub') : t('noWhatsapp'))}</p>
+          ${b.sample || b.whatsapp
+            ? `<button class="btn btn-purple" id="sideContact"${sampleLock(b)}>${icon(bookCfg ? 'calendar' : 'quote')} ${esc(bookCfg ? bookCfg.cta : t('getBestDeal'))}</button>`
+            : `<button class="btn btn-purple" id="sideCall">${icon('phone')} ${esc(t('callToAsk'))}</button>`}
         </div>
         <div class="profile-panel">
           <h2>Location &amp; map</h2>
-          <p>${esc(b.address || town)}</p>
-          <div id="profileMap" class="mini-map"></div>
-          <a class="btn btn-soft" style="width:100%" target="_blank" rel="noopener" href="${directionsUrl(b.coords)}">${icon('route')} Open in Google Maps</a>
+          <p>${esc(fullAddress(b))}</p>
+          ${b.coords ? '<div id="profileMap" class="mini-map"></div>' : ''}
+          <a class="btn btn-soft" style="width:100%" target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')} Open in Google Maps</a>
         </div>
       </aside>
     </div>`;
@@ -892,33 +748,29 @@ function renderProfilePage(b) {
   $('#profileBack').onclick = showCustomer;
   $('#crumbHome').onclick = showCustomer;
   $('#crumbCat').onclick = () => { showCustomer(); setCategory(b.category); scrollTo('#businesses'); };
-  $('#profCall').onclick = () => showPhoneModal(b.name);
-  $('#profEnquire').onclick = () => openEnquiry(b.name);
-  $('#profBook')?.addEventListener('click', () => openBookingModal(b.name));
-  $('#sideBook')?.addEventListener('click', () => openBookingModal(b.name));
-  $('#sideEnquire')?.addEventListener('click', () => openEnquiry(b.name));
+  $('#profCall').onclick = () => showPhoneModal(b.id);
+  $('#sideCall')?.addEventListener('click', () => showPhoneModal(b.id));
+  $('#profEnquire')?.addEventListener('click', () => openEnquiry(b.id));
+  $('#profBook')?.addEventListener('click', () => openBookingModal(b.id));
+  $('#sideContact')?.addEventListener('click', () => bookCfg ? openBookingModal(b.id) : openEnquiry(b.id));
   $('#profSave').onclick = () => {
-    saved.has(b.name) ? saved.delete(b.name) : saved.add(b.name);
+    if (!saved.delete(b.id)) saved.add(b.id);
     writeStore('kohomada-saved', [...saved]);
     syncSavedBadge();
     renderBusinesses();
     renderProfilePage(b);
-    toast(saved.has(b.name) ? 'Saved to your local favourites' : 'Removed from your favourites');
+    toast(saved.has(b.id) ? 'Saved to your local favourites' : 'Removed from your favourites');
   };
   $('#profShare').onclick = () => {
-    navigator.clipboard?.writeText(`${b.name} (${b.category}) — ${b.address || town} · ${b.phone || ''}`).catch(() => {});
-    toast('Business details copied to share');
+    const details = [`${b.name} (${b.category})`, fullAddress(b), b.phone].filter(Boolean).join(' · ');
+    navigator.clipboard?.writeText(details)
+      .then(() => toast('Business details copied to share'))
+      .catch(() => toast('Could not copy the details'));
   };
   $$('[data-ptab]', profileContainer).forEach(btn => btn.onclick = () => {
     activeProfileTab = btn.dataset.ptab;
     renderProfilePage(b);
   });
-  $$('[data-service-enquire]', profileContainer).forEach(btn => btn.onclick = () => {
-    if (bookCfg) openBookingModal(b.name, btn.dataset.serviceEnquire);
-    else openEnquiry(b.name, btn.dataset.serviceEnquire);
-  });
-  $('#claimOfferBtn')?.addEventListener('click', () => openEnquiry(b.name, `Claim offer: ${b.offer}`));
-
   // Review filter pills & helpful voting
   $$('[data-rev-filter]', profileContainer).forEach(btn => btn.onclick = () => {
     reviewStarFilter = btn.dataset.revFilter;
@@ -927,62 +779,24 @@ function renderProfilePage(b) {
   $$('[data-helpful]', profileContainer).forEach(btn => btn.onclick = () => {
     const id = btn.dataset.helpful;
     const voted = new Set(readStore(helpfulStoreKey));
-    voted.has(id) ? voted.delete(id) : voted.add(id);
+    if (!voted.delete(id)) voted.add(id);
     writeStore(helpfulStoreKey, [...voted]);
     renderProfilePage(b);
   });
 
-  // Interactive Write a Review form with feedback tags
-  const revForm = $('#reviewForm');
-  if (revForm) {
-    let chosenStars = 5;
-    const chosenTags = new Set();
-    $$('[data-star-pick]', revForm).forEach(btn => btn.onclick = () => {
-      chosenStars = Number(btn.dataset.starPick);
-      $$('[data-star-pick]', revForm).forEach(el => el.classList.toggle('active', Number(el.dataset.starPick) === chosenStars));
-    });
-    $$('[data-tag-pick]', revForm).forEach(btn => btn.onclick = () => {
-      const t = btn.dataset.tagPick;
-      chosenTags.has(t) ? chosenTags.delete(t) : chosenTags.add(t);
-      btn.classList.toggle('active', chosenTags.has(t));
-    });
-    revForm.onsubmit = event => {
-      event.preventDefault();
-      const data = new FormData(revForm);
-      const author = String(data.get('author')).trim(), text = String(data.get('text')).trim();
-      if (!author || !text) return;
-      const store = readObjStore(reviewsStoreKey);
-      store[b.name] = [{
-        id: `${b.name}-${Date.now()}`,
-        author,
-        rating: chosenStars,
-        date: 'Just now',
-        text,
-        tags: [...chosenTags],
-        helpful: 0
-      }, ...(store[b.name] || [])];
-      writeObjStore(reviewsStoreKey, store);
-      reviewStarFilter = 'all';
-      renderBusinesses();
-      renderCommunityReviews();
-      toast('Thanks! Your review & feedback have been posted');
-      renderProfilePage(b);
-    };
-  }
-
-  import('./map.js').then(module => module.renderProfileMap(b)).catch(() => $('#profileMap')?.remove());
+  if (b.coords) import('./map.js').then(module => module.renderProfileMap(b)).catch(() => $('#profileMap')?.remove());
 }
 
-function renderProfileTabContent(b, allReviews, stats) {
+function renderProfileTabContent(b, allReviews) {
   if (activeProfileTab === 'catalogue') {
     const items = b.catalogue || [];
     const bookable = Boolean(getBookingConfig(b.category));
     return `<section class="profile-panel">
       <h2>Services &amp; price guide</h2>
-      <p>Indicative local pricing in LKR. Tap ${bookable ? 'book to reserve a slot' : 'enquire to confirm availability or request a quote'}.</p>
+      <p>${esc(t('sampleNoContact'))}</p>
       <div class="catalogue-list">${items.map(item => `<div class="catalogue-row">
         <div><b>${esc(item.name)}</b><small>${esc(item.note)}</small></div>
-        <div class="catalogue-price"><strong>${esc(item.price)}</strong><button class="btn btn-soft" data-service-enquire="${esc(item.name)}">${bookable ? 'Book' : 'Enquire'}</button></div>
+        <div class="catalogue-price"><strong>${esc(item.price)}</strong><button class="btn btn-soft" disabled>${bookable ? 'Book' : 'Enquire'}</button></div>
       </div>`).join('')}</div>
     </section>`;
   }
@@ -1005,16 +819,16 @@ function renderProfileTabContent(b, allReviews, stats) {
       if (reviewStarFilter === 'low') return Number(r.rating) <= 3;
       return true;
     });
-    const avgNum = parseFloat(stats.rating) || 4.8;
+    const avgNum = parseFloat(b.rating) || 0;
     const filledStars = Math.round(avgNum);
 
     return `<section class="profile-panel">
       <h2>Customer reviews &amp; feedback</h2>
       <div class="review-summary-grid">
         <div class="review-summary-score">
-          <strong>${esc(stats.rating)}</strong>
+          <strong>${esc(b.rating)}</strong>
           <div class="review-stars">${'★'.repeat(filledStars)}${'☆'.repeat(5 - filledStars)}</div>
-          <small>${stats.reviews} ratings</small>
+          <small>${esc(t('sample'))}</small>
         </div>
         <div class="review-breakdown">
           ${[5, 4, 3, 2, 1].map((star, idx) => {
@@ -1048,28 +862,24 @@ function renderProfileTabContent(b, allReviews, stats) {
         </article>`;
       }).join('') : `<p style="padding:12px 0">No reviews match this filter yet.</p>`}</div>
 
-      <form id="reviewForm" class="review-form">
-        <h3>Write a review &amp; feedback</h3>
-        <div class="star-select" role="group" aria-label="Select star rating">
-          ${[5, 4, 3, 2, 1].map(n => `<button type="button" class="${n === 5 ? 'active' : ''}" data-star-pick="${n}">${n} ★</button>`).join('')}
-        </div>
-        <div>
-          <small style="display:block;margin-bottom:6px;color:var(--muted)">What stood out? (optional)</small>
-          <div class="tag-picker">${feedbackTagOptions.map(t => `<button type="button" data-tag-pick="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-        </div>
-        <input name="author" required maxlength="50" placeholder="Your name">
-        <textarea name="text" required maxlength="280" placeholder="Share your experience with ${esc(b.name)}…"></textarea>
-        <button class="btn btn-purple" type="submit" style="justify-self:start">Post review</button>
-      </form>
+      <p class="review-form">${esc(t('reviewsClosed'))}</p>
     </section>`;
   }
   if (activeProfileTab === 'offers') {
     return `<section class="profile-panel">
       <h2>Offers &amp; local deals</h2>
       ${b.offer
-        ? `<div class="offer-card"><div><b>${esc(b.offer)}</b><small>Valid for walk-in and Kohomada.lk enquiries · ${esc(b.open)}</small></div><button class="btn btn-purple" id="claimOfferBtn">Claim offer</button></div>`
-        : `<p>No active promotional deals listed right now. Use “Get Best Deal” to ask ${esc(b.name)} directly.</p>`}
+        ? `<div class="offer-card"><div><b>${esc(b.offer)}</b><small>${esc(t('sampleNoContact'))}</small></div><button class="btn btn-purple" disabled>Claim offer</button></div>`
+        : `<p>No active promotional deals listed right now.</p>`}
     </section>`;
+  }
+  if (!b.sample) {
+    const facts = [[t('regCategory'), catLabel(b.category)], [t('townLabel'), townOf(b)], [t('regPhone'), b.phone]];
+    return `<section class="profile-panel">
+    <h2>${esc(b.name)}</h2>
+    <p>${esc(t('ownerSubmitted'))}</p>
+    <dl class="profile-facts">${facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd style="font-size:15px">${esc(value)}</dd></div>`).join('')}</dl>
+  </section>`;
   }
   return `<section class="profile-panel">
     <h2>About ${esc(b.name)}</h2>
@@ -1081,62 +891,97 @@ function renderProfileTabContent(b, allReviews, stats) {
     </dl>
     <h3 style="font-size:15px;margin-top:18px">Modes of payment</h3>
     <div class="payment-pills">${(b.payments || ['Cash', 'Card', 'LankaQR']).map(p => `<span>${esc(p)}</span>`).join('')}</div>
-    ${b.offer ? `<div class="offer-card" style="margin-top:20px"><div><b>${esc(b.offer)}</b><small>Active local offer</small></div><button class="btn btn-purple" id="claimOfferBtn">Claim offer</button></div>` : ''}
+    ${b.offer ? `<div class="offer-card" style="margin-top:20px"><div><b>${esc(b.offer)}</b><small>${esc(t('sample'))}</small></div><button class="btn btn-purple" disabled>Claim offer</button></div>` : ''}
   </section>`;
 }
 
 /* ---------- Free Listing / Registration ---------- */
+const REGISTRATION_ERRORS = { name: 'regNameError', phone: 'regPhoneError', address: 'regAddressError' };
 function openRegistration() {
-  const town = townSelect.value;
-  let selectedCoords = townCenters[town] || townCenters.Panadura;
-  openModal('Free business listing', 'List your business for free on Kohomada.lk. Tap the map to set your location — saved locally in this demo.');
+  // The town already chosen on the site, or the launch town when none is.
+  const town = townCenters[townSelect.value] ? townSelect.value : DEFAULT_TOWN;
+  let pin = null, submitting = false;
+  openModal(t('regTitle'), t('regIntro'));
   $('#modalOk').hidden = true;
-  const options = [...categories.slice(0, -1).map(([, name]) => name), 'Other services'];
-  $('#modalExtra').innerHTML = `<form id="registrationForm" class="registration-form">
-    <label>Business name<input name="name" required maxlength="60" placeholder="e.g. Riverside Cafe"></label>
-    <label>Category<select name="category">${options.map(name => `<option>${name}</option>`).join('')}</select></label>
-    <label>Phone / WhatsApp<input name="phone" required maxlength="20" placeholder="e.g. 077 456 7890"></label>
-    <label>Street address<input name="address" required maxlength="80" placeholder="e.g. 24 Main Street, ${esc(town)}"></label>
-    <div class="map-pick-label"><b>Map location</b><small id="selectedCoords">Tap the map to move your pin</small></div>
+  const field = (name, label, max, placeholder, type = 'text') => `<label>${esc(label)}<input name="${name}" type="${type}" required maxlength="${max}" placeholder="${esc(placeholder)}" aria-describedby="reg-${name}-error"><small class="field-error" id="reg-${name}-error" hidden></small></label>`;
+  $('#modalExtra').innerHTML = `<form id="registrationForm" class="registration-form" novalidate>
+    <div class="registration-town">${icon('pin')}<span><b>${esc(t('regTown').replace('{town}', town).replace('{district}', districtOf[town]))}</b><small>${esc(t('regTownHint'))}</small></span></div>
+    ${field('name', t('regName'), 60, 'e.g. Riverside Cafe')}
+    <label>${esc(t('regCategory'))}<select name="category">${REGISTRATION_CATEGORIES.map(name => `<option value="${esc(name)}">${esc(catLabel(name))}</option>`).join('')}</select></label>
+    ${field('phone', t('regPhone'), 20, 'e.g. 077 456 7890', 'tel')}
+    ${field('address', t('regAddress'), 80, `e.g. 24 Main Street, ${town}`)}
+    <div class="map-pick-label"><b>${esc(t('regPin'))}</b><small id="selectedCoords">${esc(t('regPinHint'))}</small></div>
     <div id="registrationMap" class="mini-map"></div>
-    <button class="btn btn-purple" type="submit">Publish free listing</button></form>`;
-  const form = $('#registrationForm');
-  const drawPicker = () => import('./map.js').then(module => module.renderLocationPicker(townCenters[town] || townCenters.Panadura, coords => {
-    selectedCoords = coords;
+    <p class="registration-note">${esc(t('regPublicNote'))}</p>
+    <p class="field-error" id="registrationError" role="alert" hidden></p>
+    <button class="btn btn-purple" type="submit">${esc(t('regSubmit'))}</button></form>`;
+  const form = $('#registrationForm'), submitButton = $('button[type=submit]', form), formError = $('#registrationError');
+  const drawPicker = () => import('./map.js').then(module => module.renderLocationPicker(townCenters[town], coords => {
+    pin = coords;
     $('#selectedCoords').textContent = `${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}`;
     drawPicker();
-  }, selectedCoords)).catch(() => { $('#registrationMap').textContent = 'Map unavailable. Try again while online.'; });
+  }, pin)).catch(() => { const box = $('#registrationMap'); if (box) box.textContent = t('regMapError'); });
   drawPicker();
-  form.onsubmit = event => {
+
+  const showFieldError = (name, message) => {
+    const input = form.elements[name], error = $(`#reg-${name}-error`, form);
+    error.textContent = message;
+    error.hidden = !message;
+    input.setAttribute('aria-invalid', String(Boolean(message)));
+  };
+  const showFormError = message => { formError.textContent = message; formError.hidden = !message; };
+  /** Marks the listed fields, moves to the first one and says whether there were any. */
+  const showErrors = names => {
+    Object.keys(REGISTRATION_ERRORS).forEach(name => showFieldError(name, names.includes(name) ? t(REGISTRATION_ERRORS[name]) : ''));
+    const first = Object.keys(REGISTRATION_ERRORS).find(name => names.includes(name));
+    if (first) form.elements[first].focus();
+    return Boolean(first);
+  };
+  Object.keys(REGISTRATION_ERRORS).forEach(name => form.elements[name].addEventListener('input', () => showFieldError(name, '')));
+
+  form.onsubmit = async event => {
     event.preventDefault();
-    const data = new FormData(form), name = String(data.get('name')).trim(), category = String(data.get('category'));
-    const phone = String(data.get('phone')).trim(), address = String(data.get('address')).trim();
-    if (!name) return;
-    const listing = {
-      name, category, rating: 'New', reviews: 0, place: `${town} · 0.3 km`, score: 65,
-      rank: businesses.filter(b => b.category === category && b.place.startsWith(town)).length + 1,
-      open: 'Open until 8:00 pm', img: 'photo-1517248135467-4c7edcad34c4', accent: '#e5e4da',
-      coords: selectedCoords, services: category.toLowerCase(),
-      verified: true, years: 1, phone, whatsapp: phone.replace(/\s+/g, '').replace(/^0/, '94'),
-      address, payments: ['Cash', 'LankaQR'],
-      about: `${name} is a newly listed ${category.toLowerCase()} in ${town}.`,
-      catalogue: [{ name: 'Standard Local Service', price: 'On enquiry', note: 'Call or WhatsApp for details' }],
-      gallery: ['photo-1517248135467-4c7edcad34c4'],
-      sampleReviews: []
-    };
-    businesses.push(listing);
-    writeStore('kohomada-registered-demo-businesses', [...readStore('kohomada-registered-demo-businesses'), listing]);
-    activeQuery = '';
-    searchInput.value = '';
-    clearButton.hidden = true;
-    userCoords = null;
-    closeModal();
-    showCustomer();
-    setCategory(categories.some(([, label]) => label === category) ? category : '');
-    showAll = true;
-    renderBusinesses();
-    scrollTo('#businesses');
-    toast('Your free demo listing is now live');
+    if (submitting) return;
+    showFormError('');
+    const values = Object.fromEntries(new FormData(form));
+    const invalid = [
+      values.name.trim().length < 2 && 'name',
+      !normalizePhone(values.phone) && 'phone',
+      values.address.trim().length < 2 && 'address'
+    ].filter(Boolean);
+    if (showErrors(invalid)) return;
+
+    submitting = true;
+    submitButton.disabled = true;
+    submitButton.textContent = t('regSending');
+    form.setAttribute('aria-busy', 'true');
+    let outcome;
+    try {
+      const response = await fetch('/api/businesses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...values, town, location: pin && { lat: pin[0], lng: pin[1] } }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const { error } = await response.json().catch(() => ({}));
+      outcome = response.status === 201 ? { done: true } : { code: error?.code, fields: error?.fields || [] };
+    } catch {
+      outcome = { code: 'network', fields: [] };
+    }
+    submitting = false;
+    const stillOpen = form.isConnected && modal.classList.contains('open');
+    if (outcome.done) {
+      const text = t('regDoneText').replace('{name}', values.name.trim());
+      if (stillOpen) openModal(t('regDoneTitle'), text, '', '', t('ok')); else toast(t('regDoneTitle'));
+      return;
+    }
+    const message = t({ duplicate: 'regDuplicate', invalid: 'regInvalid' }[outcome.code] || 'regFailed');
+    if (!stillOpen) { toast(message); return; }
+    submitButton.disabled = false;
+    submitButton.textContent = t('regSubmit');
+    form.removeAttribute('aria-busy');
+    showErrors(outcome.fields);
+    showFormError(message);
   };
 }
 $('#registerBtn').onclick = openRegistration;
@@ -1236,18 +1081,20 @@ function renderTasks() {
   update();
 }
 const sampleBookings = [
-  { ref: 'KH-2048', business: 'Urban Barber Studio', customer: 'Kavinda Jayawardena', phone: '077 512 9084', schedule: `${todayIso()} · 5:00 pm`, summary: 'Skin Fade / Taper Cut · Dinesh (Fade specialist)', status: 'Pending confirmation', sample: true },
-  { ref: 'KH-2051', business: 'Urban Barber Studio', customer: 'Ashen Mendis', phone: '071 883 4120', schedule: `${todayIso(1)} · 11:00 am`, summary: 'Full Grooming Package · Kasun (Senior)', status: 'Confirmed', sample: true }
+  { ref: 'KH-2048', business: 'Urban Barber Studio', customer: 'Kavinda Jayawardena', schedule: `${todayIso()} · 5:00 pm`, summary: 'Skin Fade / Taper Cut · Dinesh (Fade specialist)', status: 'Pending confirmation' },
+  { ref: 'KH-2051', business: 'Urban Barber Studio', customer: 'Ashen Mendis', schedule: `${todayIso(1)} · 11:00 am`, summary: 'Full Grooming Package · Kasun (Senior)', status: 'Confirmed' }
 ];
+/** The business dashboard is a preview that works on samples in this browser only. */
+const demoToast = text => toast(`${t('demoPrefix')} ${text}`);
 const sampleStatusKey = 'kohomada-sample-booking-status';
-let activeDashBizName = 'Urban Barber Studio';
+let activeDashBizId = samples[0].id;
 function getActiveDashBiz() {
-  return businesses.find(b => b.name === activeDashBizName) || businesses[0];
+  return samples.find(b => b.id === activeDashBizId) || samples[0];
 }
 function saveBizOverride(biz, patch) {
   Object.assign(biz, patch);
   const all = readObjStore(bizOverridesKey);
-  all[biz.name] = { ...(all[biz.name] || {}), ...patch };
+  all[biz.id] = { ...(all[biz.id] || {}), ...patch };
   writeObjStore(bizOverridesKey, all);
   renderOffers();
   renderBusinesses();
@@ -1257,12 +1104,12 @@ function saveBizOverride(biz, patch) {
 function populateDashBizSelect() {
   const sel = $('#dashBizSelect');
   if (!sel) return;
-  sel.innerHTML = businesses.map(b => `<option value="${esc(b.name)}" ${b.name === activeDashBizName ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+  sel.innerHTML = samples.map(b => `<option value="${esc(b.id)}" ${b.id === activeDashBizId ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
   sel.onchange = () => {
-    activeDashBizName = sel.value;
+    activeDashBizId = sel.value;
     syncDashboard();
     drawRankChart();
-    toast(`Switched dashboard to ${activeDashBizName}`);
+    demoToast(`Switched dashboard to ${getActiveDashBiz().name}`);
   };
 }
 function syncDashboard() {
@@ -1271,7 +1118,6 @@ function syncDashboard() {
   if (!b) return;
   const town = b.place.split(' · ')[0];
   const district = districtOf[town] || 'Sri Lanka';
-  const stats = getBusinessStats(b);
   const allReviews = getReviewsFor(b);
   const replies = readObjStore(repliesStoreKey);
   const unanswered = allReviews.filter(r => !replies[r.id]).length;
@@ -1286,15 +1132,13 @@ function syncDashboard() {
   $('#dashScoreVal').textContent = String(Number(b.score));
   $('#dashScoreBar').style.width = `${Math.min(Number(b.score), 100)}%`;
 
-  const storedBookings = readStore(bookingsStoreKey);
-  const storedLeads = readStore(leadsStoreKey);
-  $('#dashEnqVal').textContent = String(184 + storedBookings.length + storedLeads.length);
+  $('#dashEnqVal').textContent = '186';
 
   // Live reviews summary
-  const avgNum = parseFloat(stats.rating) || 4.8;
-  $('#dashRevScore').textContent = String(stats.rating);
+  const avgNum = parseFloat(b.rating) || 0;
+  $('#dashRevScore').textContent = String(b.rating);
   $('#dashRevStars').style.setProperty('--fill', `${Math.round((avgNum / 5) * 100)}%`);
-  $('#dashRevCount').textContent = `Based on ${stats.reviews} reviews`;
+  $('#dashRevCount').textContent = `Based on ${b.reviews} sample reviews`;
   $('#dashRevBadge').textContent = String(unanswered);
   const maxR = Math.max(allReviews.length, 1);
   const pct = fn => Math.round((allReviews.filter(fn).length / maxR) * 100);
@@ -1306,13 +1150,13 @@ function syncDashboard() {
   ].map(([label, p]) => `<div><span>${label}</span><div class="bar"><i style="width:${p}%"></i></div><span>${p}%</span></div>`).join('');
 
   // Live profile completeness %
-  const checks = [Boolean(b.phone), Boolean(b.address), Boolean(b.open), Boolean(b.about), Boolean(b.offer), (b.catalogue || []).length >= 2];
+  const checks = [Boolean(b.address), Boolean(b.open), Boolean(b.about), Boolean(b.offer), (b.catalogue || []).length >= 2];
   const compPct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
   $('#dashCompTitle').textContent = `Your profile is ${compPct}% complete`;
   $('#dashCompBar').style.width = `${compPct}%`;
 
   // Live active promotion panel
-  $('#dashPromoTitle').textContent = b.offer ? 'Live promotion active' : 'No active promotion yet';
+  $('#dashPromoTitle').textContent = b.offer ? 'Sample promotion' : 'No active promotion yet';
   $('#dashPromoBody').textContent = b.offer || 'Share a simple local offer or weekend discount to attract more nearby customers.';
 
   renderDashboardBookings();
@@ -1324,13 +1168,10 @@ function openBusinessEditor() {
   if (!b) return;
   let workingCat = [...(b.catalogue || [])];
   const renderEditor = () => {
-    openModal(`Edit business · ${b.name}`, 'Changes update your live customer listing and Business Profile page immediately.');
+    openModal(`Edit business · ${b.name}`, t('demoSavedHere'));
     $('#modalOk').hidden = true;
     $('#modalExtra').innerHTML = `<form id="bizEditForm" class="registration-form">
-      <div class="booking-row-2">
-        <label>Phone / WhatsApp<input name="phone" required maxlength="22" value="${esc(b.phone || '')}"></label>
-        <label>Opening hours<input name="open" required maxlength="40" value="${esc(b.open || '')}"></label>
-      </div>
+      <label>Opening hours<input name="open" required maxlength="40" value="${esc(b.open || '')}"></label>
       <label>Street address<input name="address" required maxlength="90" value="${esc(b.address || '')}"></label>
       <label>About your business<input name="about" required maxlength="240" value="${esc(b.about || '')}"></label>
       <div>
@@ -1360,17 +1201,14 @@ function openBusinessEditor() {
     $('#bizEditForm').onsubmit = event => {
       event.preventDefault();
       const data = new FormData(event.target);
-      const phone = String(data.get('phone')).trim();
       saveBizOverride(b, {
-        phone,
-        whatsapp: phone.replace(/\s+/g, '').replace(/^0/, '94'),
         open: String(data.get('open')).trim(),
         address: String(data.get('address')).trim(),
         about: String(data.get('about')).trim(),
         catalogue: workingCat
       });
       closeModal();
-      toast('Business profile updated live!');
+      demoToast('sample business updated');
     };
   };
   renderEditor();
@@ -1379,7 +1217,7 @@ function openBusinessEditor() {
 function openPromotionsManager() {
   const b = getActiveDashBiz();
   if (!b) return;
-  openModal(`Promotions · ${b.name}`, 'Publish a local deal or discount. It appears on your directory card and Offers tab immediately.');
+  openModal(`Promotions · ${b.name}`, t('demoSavedHere'));
   $('#modalOk').hidden = true;
   $('#modalExtra').innerHTML = `<form id="promoForm" class="registration-form">
     <label>Active offer text<input name="offer" maxlength="100" value="${esc(b.offer || '')}" placeholder="e.g. 20% off weekday mornings before 12 pm"></label>
@@ -1393,41 +1231,31 @@ function openPromotionsManager() {
     const offer = String(new FormData(event.target).get('offer')).trim();
     saveBizOverride(b, { offer });
     closeModal();
-    toast(offer ? 'Promotion is now live!' : 'Promotion cleared');
+    demoToast(offer ? 'sample promotion updated' : 'sample promotion cleared');
   };
   $('#clearPromoBtn')?.addEventListener('click', () => {
     saveBizOverride(b, { offer: '' });
     closeModal();
-    toast('Promotion removed');
+    demoToast('sample promotion removed');
   });
 }
 
 function updateBookingStatus(ref, newStatus) {
-  const stored = readStore(bookingsStoreKey);
-  const idx = stored.findIndex(item => item.ref === ref);
-  if (idx >= 0) {
-    stored[idx] = { ...stored[idx], status: newStatus };
-    writeStore(bookingsStoreKey, stored);
-  } else {
-    const map = readObjStore(sampleStatusKey);
-    map[ref] = newStatus;
-    writeObjStore(sampleStatusKey, map);
-  }
+  writeObjStore(sampleStatusKey, { ...readObjStore(sampleStatusKey), [ref]: newStatus });
   renderDashboardBookings();
-  toast(newStatus === 'Confirmed' ? `Booking ${ref} confirmed` : newStatus === 'Completed' ? `Booking ${ref} marked completed` : `Booking ${ref} declined`);
+  demoToast(`sample booking ${ref} marked ${newStatus.toLowerCase()}`);
 }
 function renderDashboardBookings() {
   const box = $('#dashBookingsList'), badge = $('#dashBookingsCount'), navBadge = $('#dashBookNavBadge');
   if (!box) return;
   const sampleOverrides = readObjStore(sampleStatusKey);
-  const samples = sampleBookings.map(s => ({ ...s, status: sampleOverrides[s.ref] || s.status }));
-  const all = [...readStore(bookingsStoreKey), ...samples];
+  const all = sampleBookings.map(s => ({ ...s, status: sampleOverrides[s.ref] || s.status }));
   const pendingCount = all.filter(b => b.status === 'Pending confirmation').length;
   if (badge) badge.textContent = pendingCount ? `${pendingCount} pending · ${all.length} total` : `${all.length} ${all.length === 1 ? 'booking' : 'bookings'}`;
   if (navBadge) navBadge.textContent = String(pendingCount);
   box.innerHTML = all.map(b => `<div class="lead-row">
     <div>
-      <b>${esc(b.customer)} · ${esc(b.phone)}</b>
+      <b>${esc(b.customer)} · ${esc(t('sample'))}</b>
       <p>${esc(b.summary)} <small style="color:var(--muted)">(${esc(b.business)})</small></p>
     </div>
     <div style="text-align:right">
@@ -1446,24 +1274,23 @@ function renderDashboardBookings() {
   $$('[data-dash-complete]', box).forEach(btn => btn.onclick = () => updateBookingStatus(btn.dataset.dashComplete, 'Completed'));
 }
 const sampleLeads = [
-  { id: 'lead-1', business: 'Urban Barber Studio', customer: 'Chamara Wijesinghe', phone: '077 812 3409', note: 'Looking for a Saturday 10 am skin fade + beard trim slot.', time: '2 hrs ago' },
-  { id: 'lead-2', business: 'Urban Barber Studio', customer: 'Sahan Perera', phone: '071 440 9281', note: 'Enquiring about groom grooming package pricing.', time: 'Yesterday' }
+  { id: 'lead-1', business: 'Urban Barber Studio', customer: 'Chamara Wijesinghe', note: 'Looking for a Saturday 10 am skin fade + beard trim slot.', time: '2 hrs ago' },
+  { id: 'lead-2', business: 'Urban Barber Studio', customer: 'Sahan Perera', note: 'Enquiring about groom grooming package pricing.', time: 'Yesterday' }
 ];
 function renderLeads() {
   const box = $('#leadsList'), badge = $('#leadsCount');
   if (!box) return;
   const contacted = new Set(readStore(contactedLeadsKey));
-  const leads = [...readStore(leadsStoreKey).map((l, i) => ({ id: `user-lead-${i}-${l.phone}`, ...l })), ...sampleLeads];
+  const leads = sampleLeads;
   if (badge) badge.textContent = `${leads.length} ${leads.length === 1 ? 'lead' : 'leads'}`;
   box.innerHTML = leads.map(l => {
     const isDone = contacted.has(l.id);
-    const waNum = l.phone.replace(/\s+/g, '').replace(/^0/, '94');
     return `<div class="lead-row">
-      <div><b>${esc(l.customer)} · ${esc(l.phone)}</b><p>${esc(l.note)} <small style="color:var(--muted)">(${esc(l.business)})</small></p></div>
+      <div><b>${esc(l.customer)} · ${esc(t('sample'))}</b><p>${esc(l.note)} <small style="color:var(--muted)">(${esc(l.business)})</small></p></div>
       <div style="text-align:right">
         <small>${esc(l.time)}</small>
         <div class="lead-actions">
-          <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent(`Hi ${l.customer}, thanks for enquiring with ${l.business} on Kohomada.lk!`)}">WhatsApp</a>
+          <button type="button" class="btn btn-whatsapp" disabled>WhatsApp</button>
           <button type="button" class="btn ${isDone ? 'btn-soft' : 'btn-white'}" data-lead-done="${esc(l.id)}">${isDone ? '✓ Contacted' : 'Mark contacted'}</button>
         </div>
       </div>
@@ -1472,7 +1299,7 @@ function renderLeads() {
   $$('[data-lead-done]', box).forEach(btn => btn.onclick = () => {
     const id = btn.dataset.leadDone;
     const set = new Set(readStore(contactedLeadsKey));
-    set.has(id) ? set.delete(id) : set.add(id);
+    if (!set.delete(id)) set.add(id);
     writeStore(contactedLeadsKey, [...set]);
     renderLeads();
   });
@@ -1482,7 +1309,7 @@ function openDashboardReviews() {
   const b = getActiveDashBiz();
   const all = getReviewsFor(b);
   const replies = readObjStore(repliesStoreKey);
-  openModal(`Customer reviews · ${b.name}`, 'Read customer feedback and reply as the business owner. Replies appear live on your public profile.');
+  openModal(`Customer reviews · ${b.name}`, t('demoSavedHere'));
   $('#modalOk').hidden = true;
   $('#modalExtra').innerHTML = `<div class="dash-review-modal-list">${all.map(r => `
     <article class="review-item">
@@ -1502,7 +1329,7 @@ function openDashboardReviews() {
     store[id] = reply;
     writeObjStore(repliesStoreKey, store);
     syncDashboard();
-    toast('Owner reply published!');
+    demoToast('reply added to the sample review');
     openDashboardReviews();
   });
 }
@@ -1511,96 +1338,24 @@ function openDashboardReviews() {
 function renderCommunityReviews() {
   const grid = $('#communityGrid');
   if (!grid) return;
-  const userStore = readObjStore(reviewsStoreKey);
-  const recent = [];
-  Object.entries(userStore).forEach(([bizName, list]) => {
-    list.forEach(r => recent.push({ ...r, bizName }));
-  });
-  businesses.slice(0, 3).forEach(b => {
-    const first = getReviewsFor(b)[0];
-    if (first && !recent.some(item => item.id === first.id)) recent.push({ ...first, bizName: b.name });
-  });
-  grid.innerHTML = recent.slice(0, 3).map(r => `<article class="community-card">
-    <div class="review-item-head"><b>${esc(r.author)}</b><small>${esc(r.date)}</small></div>
+  const recent = samples.slice(0, 3).map(b => ({ ...getReviewsFor(b)[0], bizId: b.id, bizName: b.name }));
+  grid.innerHTML = recent.map(r => `<article class="community-card">
+    <div class="review-item-head"><b>${esc(r.author)}</b><small>${esc(t('sample'))}</small></div>
     <div class="review-stars" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
     <p>“${esc(r.text)}”</p>
     ${r.tags?.length ? `<div class="review-tags" style="margin:0 0 12px">${r.tags.slice(0, 2).map(t => `<span class="review-tag">${esc(t)}</span>`).join('')}</div>` : ''}
-    <div class="community-biz"><button type="button" data-comm-open="${esc(r.bizName)}">${esc(r.bizName)}</button><small>View reviews →</small></div>
+    <div class="community-biz"><button type="button" data-comm-open="${esc(r.bizId)}">${esc(r.bizName)}</button><small>View reviews →</small></div>
   </article>`).join('');
   $$('[data-comm-open]', grid).forEach(btn => btn.onclick = () => openProfile(btn.dataset.commOpen, 'reviews'));
   motionApi?.bindSpotlightCards?.($$('.community-card', grid));
 }
 
-function openQuickRateModal() {
-  openModal('Rate a local business', 'Pick any business on Kohomada.lk and share your review with the neighbourhood.');
-  $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<form id="quickRateForm" class="registration-form">
-    <label>Select business<select name="biz">${businesses.map(b => `<option value="${esc(b.name)}">${esc(b.name)} (${esc(b.place.split(' · ')[0])})</option>`).join('')}</select></label>
-    <div class="star-select" role="group" aria-label="Select star rating">
-      ${[5, 4, 3, 2, 1].map(n => `<button type="button" class="${n === 5 ? 'active' : ''}" data-qstar="${n}">${n} ★</button>`).join('')}
-    </div>
-    <div class="tag-picker">${feedbackTagOptions.map(t => `<button type="button" data-qtag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    <label>Your name<input name="author" required maxlength="50" placeholder="e.g. Tharindu Perera"></label>
-    <label>Your feedback<input name="text" required maxlength="240" placeholder="Tell neighbours what you liked or what could improve"></label>
-    <button class="btn btn-purple" type="submit">Submit review</button>
-  </form>`;
-  let stars = 5;
-  const tags = new Set();
-  const form = $('#quickRateForm');
-  $$('[data-qstar]', form).forEach(btn => btn.onclick = () => {
-    stars = Number(btn.dataset.qstar);
-    $$('[data-qstar]', form).forEach(el => el.classList.toggle('active', Number(el.dataset.qstar) === stars));
-  });
-  $$('[data-qtag]', form).forEach(btn => btn.onclick = () => {
-    const t = btn.dataset.qtag;
-    tags.has(t) ? tags.delete(t) : tags.add(t);
-    btn.classList.toggle('active', tags.has(t));
-  });
-  form.onsubmit = event => {
-    event.preventDefault();
-    const data = new FormData(form);
-    const bizName = String(data.get('biz')), author = String(data.get('author')).trim(), text = String(data.get('text')).trim();
-    if (!author || !text) return;
-    const store = readObjStore(reviewsStoreKey);
-    store[bizName] = [{ id: `${bizName}-${Date.now()}`, author, rating: stars, date: 'Just now', text, tags: [...tags], helpful: 0 }, ...(store[bizName] || [])];
-    writeObjStore(reviewsStoreKey, store);
-    closeModal();
-    renderBusinesses();
-    renderCommunityReviews();
-    toast(`Review published for ${bizName}!`);
-  };
-}
-
-function openSiteFeedbackModal() {
-  openModal('Share Kohomada.lk feedback', 'Help us improve local discovery in Sri Lanka. Tell us what you love or what feature you want next.');
-  $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<form id="siteFeedbackForm" class="registration-form">
-    <label>Feedback type<select name="topic"><option>General experience</option><option>Suggest a feature</option><option>Report a listing issue</option><option>Add my town</option></select></label>
-    <label>Your name (optional)<input name="name" maxlength="50" placeholder="Your name"></label>
-    <label>Your message<input name="message" required maxlength="240" placeholder="Share your thoughts with the Kohomada.lk team…"></label>
-    <button class="btn btn-purple" type="submit">Send feedback</button>
-  </form>`;
-  $('#siteFeedbackForm').onsubmit = event => {
-    event.preventDefault();
-    const data = new FormData(event.target);
-    writeStore(siteFeedbackKey, [{
-      topic: String(data.get('topic')),
-      name: String(data.get('name')).trim() || 'Anonymous',
-      message: String(data.get('message')).trim(),
-      time: 'Just now'
-    }, ...readStore(siteFeedbackKey)].slice(0, 20));
-    closeModal();
-    toast('Thank you for your feedback!');
-  };
-}
-
-$('#quickRateBiz')?.addEventListener('click', openQuickRateModal);
-$('#openSiteFeedback')?.addEventListener('click', openSiteFeedbackModal);
-$('#floatSupport')?.addEventListener('click', openSiteFeedbackModal);
-$('#floatWhatsapp')?.addEventListener('click', () => toast('WhatsApp support: +94 77 000 4173 (Demo)'));
-$('#refreshTips').onclick = () => { syncDashboard(); toast('Dashboard data refreshed'); };
+$('#quickRateBiz')?.addEventListener('click', () => openModal(t('rateBizBtn'), t('reviewsClosed')));
+['#openSiteFeedback', '#floatSupport'].forEach(selector => $(selector)?.addEventListener('click', () => openModal(t('siteFeedbackBtn'), t('feedbackClosed'))));
+$('#floatWhatsapp')?.addEventListener('click', () => toast(t('supportClosed')));
+$('#refreshTips').onclick = () => { syncDashboard(); demoToast('dashboard refreshed'); };
 $('#tipAction').onclick = openPromotionsManager;
-$('#openPublicProfile')?.addEventListener('click', () => openProfile(getActiveDashBiz().name));
+$('#openPublicProfile')?.addEventListener('click', () => openProfile(getActiveDashBiz().id));
 $('#reviewsAction').onclick = reviewsNote;
 $('#completeProfile').onclick = openBusinessEditor;
 $$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
@@ -1616,7 +1371,7 @@ $$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
 let showcaseSlideIndex = 0;
 function getTopScoreBusinesses() {
   const town = townSelect?.value || '';
-  const sorted = [...businesses].sort((a, b) => (b.score - a.score) || (Number(b.rating) - Number(a.rating)));
+  const sorted = [...samples].sort((a, b) => (b.score - a.score) || (Number(b.rating) - Number(a.rating)));
   if (town) {
     const inTown = sorted.filter(b => b.place.toLowerCase().startsWith(town.toLowerCase()));
     if (inTown.length >= 2) return inTown.slice(0, 6);
@@ -1653,15 +1408,14 @@ function renderShowcaseTopScores() {
   if (!track || !dots) return;
   const items = getTopScoreBusinesses();
   track.innerHTML = items.map(b => {
-    const stats = getBusinessStats(b);
     const shortOffer = b.offer ? (b.offer.length > 34 ? `${b.offer.slice(0, 32)}…` : b.offer) : '';
-    return `<article class="showcase-card showcase-card-main showcase-slide" data-showcase-open="${esc(b.name)}">
+    return `<article class="showcase-card showcase-card-main showcase-slide" data-showcase-open="${esc(b.id)}">
       <div class="showcase-card-top">
         <div class="showcase-score-wrap">
-          ${b.verified ? `<span class="showcase-pill-green">${icon('check')} Verified Local</span>` : ''}
+          <span class="showcase-pill-green sample-badge">${esc(t('sample'))}</span>
           <span class="showcase-score-pill">Kohomada Score <b>${esc(b.score)}</b></span>
         </div>
-        <span class="showcase-rating"><b>${esc(stats.rating)}</b> ★</span>
+        <span class="showcase-rating"><b>${esc(b.rating)}</b> ★</span>
       </div>
       <h3>${esc(b.name)}</h3>
       <p>${esc(b.address || b.place)} · ${esc(b.open)}</p>
@@ -1697,14 +1451,14 @@ function readDiscount(offer = '') {
 }
 function renderOffers() {
   const rail = $('#offersRail'), photos = new Set();
-  const offers = businesses.map(b => ({ b, discount: readDiscount(b.offer) })).filter(item => item.discount)
+  const offers = samples.map(b => ({ b, discount: readDiscount(b.offer) })).filter(item => item.discount)
     .sort((x, y) => y.discount.size - x.discount.size)
     .filter(({ b }) => !photos.has(b.img) && photos.add(b.img)).slice(0, 6);
   $('#offers').hidden = !offers.length;
   rail.innerHTML = offers.map(({ b, discount }, i) => `<li class="offer-banner" style="--offer-i:${i}">
     <div class="offer-banner-copy"><h3>${esc(t('offerAmount').replace('{amount}', discount.amount))}</h3><p>${esc(discount.detail)}</p>
-      <small>${esc(b.name)}, ${esc(b.place.split(' · ')[0])}</small>
-      <button class="btn" data-offer="${esc(b.name)}" aria-label="${esc(t('offerView'))}: ${esc(b.name)}">${esc(t('offerView'))}</button></div>
+      <small>${esc(t('sample'))} · ${esc(b.name)}, ${esc(townOf(b))}</small>
+      <button class="btn" data-offer="${esc(b.id)}" aria-label="${esc(t('offerView'))}: ${esc(b.name)}">${esc(t('offerView'))}</button></div>
     ${photo(b, 640)}</li>`).join('');
   $$('[data-offer]', rail).forEach(button => button.onclick = () => openProfile(button.dataset.offer, 'offers'));
   syncOfferArrows();
@@ -1790,11 +1544,12 @@ function applyLanguage(lang, announce = false) {
   renderOffers();
   renderCategories();
   renderBusinesses();
+  renderShowcaseTopScores();
   renderCommunityReviews();
   renderDashboardBookings();
-  motionApi?.renderHeroTrustBits?.(trustLabelsForLang());
-  if (!profileView.hidden && activeProfileName) {
-    const currentBiz = businesses.find(item => item.name === activeProfileName);
+  renderLeads();
+  if (!profileView.hidden && activeProfileId) {
+    const currentBiz = findBusiness(activeProfileId);
     if (currentBiz) renderProfilePage(currentBiz);
   }
   if (announce) toast(currentLang === 'si' ? 'භාෂාව සිංහල වෙත මාරු කරන ලදී' : 'Switched language to English');
@@ -1822,3 +1577,12 @@ function switchLanguage(lang) {
 $$('[data-lang]').forEach(btn => btn.onclick = () => switchLanguage(btn.dataset.lang));
 
 applyLanguage(currentLang, false);
+
+/* ---------- Approved businesses from the database ---------- */
+fetch('/api/businesses', { cache: 'no-store' })
+  .then(response => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+  .then(({ businesses: approved }) => {
+    businesses.unshift(...approved.map(toListing));
+    renderBusinesses();
+  })
+  .catch(error => { console.warn('Approved businesses could not load', error); toast(t('loadFailed')); });
