@@ -1,8 +1,16 @@
-import { listApproved, registerBusiness } from '@/lib/businesses';
-import { fail, json, readJson, serverError } from '@/lib/http';
+import { LOGO_MAX_BYTES } from '@/config/registration';
+import { findRegistrationProblem, listApproved, registerBusiness, type RegistrationProblem } from '@/lib/businesses';
+import { fail, json, readForm, serverError } from '@/lib/http';
+import { deleteLogo, readLogo, saveLogo } from '@/lib/logo';
+import { withinLimit } from '@/lib/rate-limit';
 import { registrationSchema } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
+
+const PROBLEMS: Record<RegistrationProblem, string> = {
+  email_taken: 'An account with this email already exists.',
+  duplicate: 'This business has already been submitted.',
+};
 
 export async function GET() {
   try {
@@ -13,12 +21,40 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { data, response } = await readJson(request, registrationSchema);
+  const { data, file, response } = await readForm(request, registrationSchema, 'logo', LOGO_MAX_BYTES);
   if (response) return response;
   try {
-    const id = await registerBusiness(data);
-    if (!id) return fail(409, 'duplicate', 'This business has already been submitted.');
-    return json({ id, status: 'pending' }, 201);
+    if (!(await withinLimit(request, 'register', 20, 60))) {
+      return fail(429, 'too_many', 'Too many registrations from this connection. Please try again in an hour.');
+    }
+    const problem = await findRegistrationProblem(data);
+    if (problem) return fail(409, problem, PROBLEMS[problem]);
+
+    const image = file && await readLogo(file);
+    if (file && !image) return fail(400, 'invalid', 'The logo is not a PNG, JPG or WebP image.', ['logo']);
+    const logoUrl = image && await saveLogo(image);
+
+    let saved;
+    try {
+      saved = await registerBusiness(data, logoUrl);
+    } catch (error) {
+      if (logoUrl) await deleteLogo(logoUrl);
+      throw error;
+    }
+    if ('problem' in saved) {
+      if (logoUrl) await deleteLogo(logoUrl);
+      return fail(409, saved.problem, PROBLEMS[saved.problem]);
+    }
+    return json({
+      id: saved.id,
+      status: 'pending',
+      // The summary on the success screen. "unavailable" means the registration was saved without its logo.
+      business: {
+        name: data.name, category: data.category, businessType: data.businessType,
+        ownerName: data.ownerName, email: data.email, town: data.town, district: data.district,
+      },
+      logo: !file ? 'none' : logoUrl ? 'saved' : 'unavailable',
+    }, 201);
   } catch (error) {
     return serverError('POST /api/businesses', error);
   }

@@ -6,10 +6,15 @@ import StatusBadge from '@/components/admin/StatusBadge';
 import { formatDate } from '@/components/admin/format';
 import { requireAdmin } from '@/lib/auth';
 import { getForAdmin } from '@/lib/businesses';
+import { formatHours } from '@/lib/hours';
 import { formatPhone } from '@/lib/phone';
 import { objectIdSchema } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
+
+const NOT_GIVEN = 'Not given';
+// Businesses from the first registration form have no owner account.
+const NO_ACCOUNT = 'No owner account';
 
 export default async function BusinessPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
@@ -30,9 +35,24 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
         <dl className="panel details">
           <dt>Business name</dt><dd>{business.name}</dd>
           <dt>Category</dt><dd>{business.category}</dd>
+          <dt>Business type</dt><dd>{business.businessType ?? NOT_GIVEN}</dd>
+          <dt>BR number</dt><dd>{business.brNumber ?? NOT_GIVEN}</dd>
+          <dt>Year established</dt><dd>{business.yearEstablished ?? NOT_GIVEN}</dd>
+          <dt>Operating hours</dt><dd>{business.hours ? formatHours(business.hours) : NOT_GIVEN}</dd>
+          <dt>Payment methods</dt><dd>{business.payments.join(', ') || NOT_GIVEN}</dd>
+          <dt>Description</dt><dd>{business.description || NOT_GIVEN}</dd>
+          <dt>Logo</dt>
+          <dd>
+            {/* eslint-disable-next-line @next/next/no-img-element -- already small, and served by the Blob store */}
+            {business.logoUrl ? <img className="logo" src={business.logoUrl} alt={`${business.name} logo`} /> : NOT_GIVEN}
+          </dd>
+          <dt>Owner</dt><dd>{business.owner?.name ?? NO_ACCOUNT}</dd>
+          <dt>Owner email</dt><dd>{business.owner?.email ?? NO_ACCOUNT}</dd>
           <dt>Phone / WhatsApp</dt><dd>{formatPhone(business.phone)}</dd>
           <dt>Street address</dt><dd>{business.address}</dd>
-          <dt>Town</dt><dd>{business.town}</dd>
+          <dt>Town</dt><dd>{business.district ? `${business.town}, ${business.district} District` : business.town}</dd>
+          <dt>Website / social link</dt>
+          <dd>{business.website ? <a href={business.website} target="_blank" rel="noopener noreferrer nofollow">{business.website}</a> : NOT_GIVEN}</dd>
           <dt>Map location</dt>
           <dd>
             {pin

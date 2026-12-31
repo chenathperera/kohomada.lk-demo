@@ -86,24 +86,53 @@ npm run verify:atlas
 
 Port **4100** must be free. Verification starts its own production server bound
 to `127.0.0.1` and uses `.env.production.local` explicitly. It creates one business
-whose name begins **ATLAS VERIFY**, plus an ephemeral `@example.invalid` admin.
+whose name begins **ATLAS VERIFY**, its owner account, and an ephemeral admin, both
+with `@example.invalid` emails.
 The permanent production admin and its login/lockout state are not used.
 
 Checks cover pending registration persistence and public invisibility, duplicate
 and extra-field rejection, anonymous admin access, admin login, cookie security,
 cross-origin request protection, approval/public visibility, rejection/removal
-from public listings, logout, and database-backed login lockout. The approved
+from public listings, owner sign-in before and after approval, logout, and
+database-backed login lockout. The approved
 test business is briefly visible to anyone already using the same database.
 
 Cleanup uses this run's exact random business marker and phone, its returned ID
-when available, and the temporary admin's exact ID and email. It never drops a
+when available, and the exact emails of the temporary owner and admin. It never drops a
 database/collection or deletes records by a broad name prefix. If interrupted or
 cleanup fails, retain the printed marker/temporary admin ID and remove only those
 exact test records after Atlas becomes reachable again.
 
+## Business logos (optional)
+
+Logos need file storage that outlives a request, so they are kept in Vercel Blob.
+Until a store is connected, registration works without logos and the form says so.
+
+1. In Vercel, open the Kohomada project, then **Storage > Create Storage > Blob**.
+2. Set the access to **Public**. It cannot be changed later.
+3. Connect the store to **Production** only. Vercel adds `BLOB_STORE_ID` and signs
+   the app in by itself, so there is no token to copy.
+4. Redeploy. The form checks for the store when the site is built.
+
+If logos still cannot be saved, update the connection, tick **Add a read-write token
+env var to this connection** and redeploy. The app works with either.
+
+The free Hobby plan includes 1 GB of storage and 2,000 uploads a month. Going over a
+limit blocks Blob for 30 days and does not create a bill. On a paid plan, check the
+[current prices](https://vercel.com/docs/vercel-blob/usage-and-pricing) first.
+
+Every logo is decoded, limited to 512 px and saved again as WebP, which removes
+hidden data such as photo locations. MongoDB stores only the logo's address.
+
+## Collections
+
+The app creates `businessowners` (owner sign-in accounts) and `ratelimits`
+(request counters that expire by themselves) on first use, with their indexes.
+Existing `businesses` and `admins` records keep working and need no migration.
+
 ## Git and final checks
 
-Continue on **nextjs-mvp**, remote `origin`:
+Work on a feature branch, currently **business-accounts**, remote `origin`:
 `https://github.com/chenathperera/kohomada.lk-demo.git`.
 Preserve the existing Next.js migration and legacy file moves.
 

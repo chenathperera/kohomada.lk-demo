@@ -1,14 +1,15 @@
 import { businesses } from './data.js';
 import { translations, categoryLabelsSi, bookingCtaSi } from './i18n.js';
-import { REGISTRATION_CATEGORIES } from '../config/categories';
-import { DEFAULT_TOWN, TOWNS } from '../config/locations';
-import { formatPhone, isMobile, normalizePhone } from '../lib/phone';
+import { BROWSE_CATEGORY } from '../config/categories';
+import { DEFAULT_TOWN, DISTRICT_OF, TOWN_CENTERS } from '../config/locations';
+import { DAYS, formatHours, openState } from '../lib/hours';
+import { formatPhone, isMobile } from '../lib/phone';
+import { initOwner } from './owner.js';
 
 const langKey = 'kohomada-lang';
 let currentLang = localStorage.getItem(langKey) === 'si' ? 'si' : 'en';
 const t = key => (translations[currentLang] && translations[currentLang][key]) || translations.en[key] || key;
 const catLabel = name => (currentLang === 'si' && categoryLabelsSi[name]) ? categoryLabelsSi[name] : name;
-const statusLabel = status => status === 'Confirmed' ? t('statusConfirmed') : status === 'Declined' ? t('statusDeclined') : status === 'Completed' ? (currentLang === 'si' ? 'සම්පූර්ණයි' : 'Completed') : t('statusPending');
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -38,9 +39,15 @@ const categories = [
   ['grocery', 'Grocery stores'], ['tuk', 'Vehicle services'], ['pharmacy', 'Pharmacies'], ['fitness', 'Fitness'],
   ['hotel', 'Hotels'], ['hardware', 'Hardware'], ['phone', 'Electronics'], ['more', 'More services'],
 ];
-const artFor = category => (categories.find(([, name]) => name === category) || ['more'])[0];
-const townCenters = Object.fromEntries(TOWNS.map(town => [town.name, town.center]));
-const districtOf = Object.fromEntries(TOWNS.map(town => [town.name, town.district]));
+/** The home page category a business is found under. Categories without a card of their own are under "More services". */
+const browseCategory = name => BROWSE_CATEGORY[name] || (categories.some(([, category]) => category === name) ? name : 'More services');
+const artFor = category => categories.find(([, name]) => name === browseCategory(category))[0];
+const townCenters = TOWN_CENTERS, districtOf = DISTRICT_OF;
+/** Day names and wording for opening hours in the current language. */
+const hoursText = () => ({
+  days: Object.fromEntries(DAYS.map(day => [day, t(`day${day[0].toUpperCase()}${day.slice(1)}`)])),
+  everyDay: t('dayEvery'), open24: t('hoursOpen24'), nextDay: t('hoursNextDay'),
+});
 const townOf = b => b.place.split(' · ')[0];
 const fullAddress = b => b.address.toLowerCase().includes(townOf(b).toLowerCase()) ? b.address : `${b.address}, ${townOf(b)}`;
 // `businesses` starts with the fictional samples; approved listings from the database are added in front.
@@ -58,16 +65,22 @@ const toListing = record => ({
   whatsapp: isMobile(record.phone) ? record.phone.slice(1) : '',
   coords: record.location ? [record.location.lat, record.location.lng] : null,
   services: '',
+  description: record.description,
+  hours: record.hours,
+  payments: record.payments,
+  website: /^https?:/i.test(record.website || '') ? record.website : '',
+  established: record.yearEstablished,
+  logoUrl: record.logoUrl,
 });
+/** Whether a real business is open right now, worked out from the hours its owner gave. */
+function openLabel(b) {
+  if (b.sample) return `<span class="biz-open">${esc(b.open)}</span>`;
+  if (!b.hours) return '';
+  const { open, until } = openState(b.hours);
+  const label = !open ? t('closedNow') : until ? t('openUntil').replace('{time}', until) : t('hoursOpen24');
+  return `<span class="${open ? 'biz-open' : 'biz-closed'}">${esc(label)}</span>`;
+}
 const PAGE = 8;
-const bizOverridesKey = 'kohomada-biz-overrides';
-const contactedLeadsKey = 'kohomada-contacted-leads';
-(function applySavedBizOverrides() {
-  try {
-    const overrides = JSON.parse(localStorage.getItem(bizOverridesKey) || '{}');
-    samples.forEach(b => { if (overrides[b.id]) Object.assign(b, overrides[b.id]); });
-  } catch { /* ignore */ }
-})();
 
 const categoryGrid = $('#categoryGrid'), businessGrid = $('#businessGrid'), townSelect = $('#townSelect'), districtSelect = $('#districtSelect');
 // Favourites used to be stored by name; samples saved that way are matched to their id.
@@ -75,7 +88,6 @@ const saved = new Set(readStore('kohomada-saved').map(value => samples.find(b =>
 let activeCategory = '', sortMode = 'top', activeQuery = '', directoryView = 'list', selectedBusiness = '', showAll = false;
 const quickFilters = { real: false, topRated: false, offers: false };
 const helpfulStoreKey = 'kohomada-review-helpful';
-const repliesStoreKey = 'kohomada-review-replies';
 
 /** Categories that take bookings, with the time slots a customer can ask for. */
 const bookingConfigs = {
@@ -91,14 +103,12 @@ function getBookingConfig(category) {
   if (!cfg) return null;
   return currentLang === 'si' && bookingCtaSi[category] ? { ...cfg, cta: bookingCtaSi[category] } : cfg;
 }
-const readObjStore = key => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
-const writeObjStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } };
-const whatsappUrl = (b, text = '') => `https://wa.me/${esc(b.whatsapp)}?text=${encodeURIComponent(text || t('waGreeting').replace('{name}', b.name))}`;
+const whatsappUrl = (b, text = '') => `https://wa.me/${esc(b.whatsapp)}?text=${encodeURIComponent(text || t('waGreeting').replace('{name}', () => b.name))}`;
 /** Opens WhatsApp with the message filled in. Nothing is sent until the visitor presses send there. */
 function continueOnWhatsApp(b, message) {
   window.open(whatsappUrl(b, message), '_blank', 'noopener');
   closeModal();
-  toast(t('waOpened').replace('{name}', b.name));
+  toast(t('waOpened').replace('{name}', () => b.name));
 }
 // Samples are fictional, so nothing on them may contact anyone.
 const sampleLock = b => b.sample ? ` disabled title="${esc(t('sampleNoContact'))}"` : '';
@@ -173,10 +183,20 @@ function distanceKm(a, b) {
 }
 const fillerWords = new Set(['near', 'me', 'and', 'in', 'the', 'a', 'at', 'for', 'around']);
 const queryWords = query => query.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(word => word && !fillerWords.has(word));
+/** The town a search is about: one it names, or the home town of a business searched by its full name. */
+function searchedTown(query) {
+  const words = queryWords(query), town = Object.keys(districtOf).find(name => queryWords(name).every(word => words.includes(word)));
+  if (town && words.length === queryWords(town).length) return town;
+  const named = businesses.find(b => b.name.toLowerCase() === query.toLowerCase());
+  if (named) return townOf(named);
+  // In "Madhu Bakers" the town is only part of a business name.
+  const isName = town && businesses.some(b => townOf(b) !== town && words.every(word => b.name.toLowerCase().includes(word)));
+  return isName ? '' : town || '';
+}
 /** Samples carry a made-up distance; real listings are measured from the centre of their town. */
 const listedKm = b => b.sample ? parseFloat(b.place.split('· ')[1]) : b.coords && townCenters[b.place] ? distanceKm(townCenters[b.place], b.coords) : 9999;
 const directionsUrl = b => `https://www.google.com/maps/dir/?api=1&destination=${b.coords ? `${Number(b.coords[0])},${Number(b.coords[1])}` : encodeURIComponent(`${fullAddress(b)}, Sri Lanka`)}`;
-const photo = (business, width) => `<div class="photo ${business.img ? '' : 'photo-art'}">${art(artFor(business.category))}${business.img ? `<img loading="lazy" src="https://images.unsplash.com/${esc(business.img)}?auto=format&fit=crop&w=${width}&q=78" alt="" onerror="this.remove()">` : ''}</div>`;
+const photo = (business, width) => `<div class="photo ${business.img ? '' : 'photo-art'}">${art(artFor(business.category))}${business.logoUrl ? `<img class="photo-logo" loading="lazy" src="${esc(business.logoUrl)}" alt="" onerror="this.remove()">` : ''}${business.img ? `<img loading="lazy" src="https://images.unsplash.com/${esc(business.img)}?auto=format&fit=crop&w=${width}&q=78" alt="" onerror="this.remove()">` : ''}</div>`;
 
 function cardActions(b) {
   const bookCfg = getBookingConfig(b.category);
@@ -205,7 +225,7 @@ function businessCard(b) {
       <button class="save-button ${isSaved ? 'saved' : ''}" aria-label="Save ${esc(b.name)}" aria-pressed="${isSaved}" data-save="${esc(b.id)}">${icon('heart')}</button>
     </div>
     <div class="biz-topline"><h3>${esc(b.name)}</h3><span class="biz-rating">${rating}</span></div>
-    <p class="biz-meta">${esc(where)}${b.open ? ` <span class="biz-open">${esc(b.open)}</span>` : ''}</p>
+    <p class="biz-meta">${esc(where)} ${openLabel(b)}</p>
     ${offerRow}
     <div class="biz-quick-actions">
       ${cardActions(b)}
@@ -225,16 +245,16 @@ function emptyDirectory(town) {
   return `<div class="no-results">${art('more')}<h3>${esc(title)}</h3><p>${esc(text)}</p><button class="btn btn-purple" id="${id}">${esc(label)}</button></div>`;
 }
 
+const searchText = b => `${b.name} ${b.category} ${browseCategory(b.category)} ${b.place} ${b.services} ${b.description || ''}`.toLowerCase();
 function renderBusinesses() {
   const words = queryWords(activeQuery), town = townSelect.value;
-  const searchTown = Object.keys(townCenters).find(name => words.includes(name.toLowerCase()));
-  const chosenTown = searchTown || town;
+  const chosenTown = searchedTown(activeQuery) || town;
   const chosenDistrict = !chosenTown ? districtSelect.value : '';
   const stem = activeCategory.toLowerCase().replace(/s$/, '');
   const rows = businesses.filter(b => {
-    const haystack = `${b.name} ${b.category} ${b.place} ${b.services}`.toLowerCase();
-    return (!activeCategory || activeCategory === 'More services' || b.category.toLowerCase().includes(stem))
-      && (!chosenTown || b.place.toLowerCase().startsWith(chosenTown.toLowerCase()))
+    const haystack = searchText(b);
+    return (!activeCategory || activeCategory === 'More services' || browseCategory(b.category) === activeCategory || b.category.toLowerCase().includes(stem))
+      && (!chosenTown || townOf(b) === chosenTown)
       && (!chosenDistrict || districtOf[townOf(b)] === chosenDistrict)
       && (!quickFilters.real || !b.sample)
       && (!quickFilters.topRated || parseFloat(b.rating) >= 4.8)
@@ -288,7 +308,7 @@ function renderBusinesses() {
   $$('[data-enquiry]', businessGrid).forEach(button => button.onclick = () => openEnquiry(button.dataset.enquiry));
   $$('[data-book]', businessGrid).forEach(button => button.onclick = () => openBookingModal(button.dataset.book));
   $$('[data-business]', businessGrid).forEach(card => card.onmouseenter = () => window.dispatchEvent(new CustomEvent('map-highlight', { detail: card.dataset.business })));
-  $('#emptyRegister')?.addEventListener('click', openRegistration);
+  $('#emptyRegister')?.addEventListener('click', () => owner.openRegister());
   $('#resetFilters')?.addEventListener('click', () => {
     activeCategory = '';
     Object.keys(quickFilters).forEach(k => toggleQuickFilter(k, false, false));
@@ -409,7 +429,7 @@ function openLocationPicker() {
     isSi ? 'ඔබ අවට ජනප්‍රිය ස්ථාන බැලීමට නගරයක් තෝරන්න.' : 'Choose a district and town, or tap a popular town below.',
     `<div class="loc-modal-body">
       <div class="loc-quick-grid">
-        ${towns.map(name => `<button type="button" class="loc-town-chip ${currentTown === name ? 'active' : ''}" data-pick-town="${esc(name)}">${icon('pin')}<span>${esc(name)}</span></button>`).join('')}
+        ${Object.keys(townCenters).map(name => `<button type="button" class="loc-town-chip ${currentTown === name ? 'active' : ''}" data-pick-town="${esc(name)}">${icon('pin')}<span>${esc(name)}</span></button>`).join('')}
         <button type="button" class="loc-town-chip ${!currentTown ? 'active' : ''}" data-pick-town=""><span>${isSi ? 'සියලුම නගර' : 'All Sri Lanka'}</span></button>
       </div>
       <div class="loc-modal-selects">
@@ -494,7 +514,7 @@ function showSuggestions() {
     if (recent.length) html += `<h3>Recent searches <button id="clearRecent">Clear</button></h3>${recent.slice(0, 3).map(term => row(term, 'clock')).join('')}`;
   } else {
     const words = queryWords(q);
-    const matches = businesses.filter(b => words.every(word => `${b.name} ${b.category} ${b.services} ${b.place}`.toLowerCase().includes(word))).slice(0, 4);
+    const matches = businesses.filter(b => words.every(word => searchText(b).includes(word))).slice(0, 4);
     const kinds = [...new Set(businesses.map(b => b.category))].filter(category => category.toLowerCase().includes(q));
     html = kinds.map(category => row(category, 'list', 'Category')).join('') + matches.map(b => row(b.name, 'store', `${b.sample ? `${t('sample')} · ` : ''}${b.category}, ${townOf(b)}`)).join('')
       || '<p>No exact match yet. Try a category or service.</p>';
@@ -510,11 +530,8 @@ function submitSearch(value = searchInput.value) {
   clearButton.hidden = !activeQuery;
   suggestionBox.hidden = true;
   if (activeQuery) writeStore(recentKey, [activeQuery, ...readStore(recentKey).filter(term => term.toLowerCase() !== activeQuery.toLowerCase())].slice(0, 5));
-  const words = queryWords(activeQuery);
-  // A town in the search, or the home town of a business picked by name, moves the page to that town.
-  const named = businesses.find(b => b.name.toLowerCase() === activeQuery.toLowerCase());
-  const town = Object.keys(townCenters).find(name => words.includes(name.toLowerCase())) || named?.place.split(' · ')[0];
-  if (town && townCenters[town]) setTown(town, false); else { showAll = false; renderBusinesses(); }
+  const town = searchedTown(activeQuery);
+  if (districtOf[town]) setTown(town, false); else { showAll = false; renderBusinesses(); }
   scrollTo('#businesses');
 }
 searchInput.addEventListener('focus', showSuggestions);
@@ -566,7 +583,7 @@ function openEnquiry(id) {
     event.preventDefault();
     const data = new FormData(event.target);
     continueOnWhatsApp(b, [
-      t('waGreeting').replace('{name}', b.name),
+      t('waGreeting').replace('{name}', () => b.name),
       `${t('formLookingFor')} ${String(data.get('note')).trim()}`,
       `${t('formYourName')}: ${String(data.get('customer')).trim()}`
     ].join('\n'));
@@ -620,7 +637,7 @@ function openBookingModal(id) {
     event.preventDefault();
     const data = new FormData(form);
     continueOnWhatsApp(b, [
-      t('waGreeting').replace('{name}', b.name),
+      t('waGreeting').replace('{name}', () => b.name),
       `${t('formBookingFor')} ${String(data.get('detail')).trim()}`,
       data.get('checkout')
         ? `${t('formCheckIn')}: ${data.get('date')}\n${t('formCheckOut')}: ${data.get('checkout')}`
@@ -628,12 +645,6 @@ function openBookingModal(id) {
       `${t('formYourName')}: ${String(data.get('customer')).trim()}`
     ].join('\n'));
   };
-}
-
-function statusClass(status) {
-  if (status === 'Confirmed' || status === 'Completed') return '';
-  if (status === 'Declined') return 'status-declined';
-  return 'status-pending';
 }
 
 $('#bookingsBtn')?.addEventListener('click', () => openModal(t('bookingsTitle'), t('bookingsText')));
@@ -654,17 +665,10 @@ function openProfile(id, tab = 'overview') {
   const b = findBusiness(id);
   if (!b) { toast(t('listingGone')); return; }
   closeModal();
-  closeMenu();
-  if (!customerHome.hidden) savedScroll = window.scrollY;
   activeProfileId = b.id;
   activeProfileTab = tab;
-  customerHome.hidden = true;
-  dashboardView.hidden = true;
-  profileView.hidden = false;
-  document.body.classList.remove('in-dashboard');
   renderProfilePage(b);
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  syncHeaderBackdrop();
+  showView('profile');
 }
 
 function renderProfilePage(b) {
@@ -699,7 +703,7 @@ function renderProfilePage(b) {
           <span class="biz-open">${esc(b.open)}</span>
           <span>·</span>
           <span><b>${Number(b.score)}</b> ${esc(t('kohomadaScore'))}</span>
-        </div>` : ''}
+        </div>` : b.hours ? `<div class="profile-submeta">${openLabel(b)}<span>·</span><span>${esc(formatHours(b.hours, hoursText()))}</span></div>` : ''}
         <p class="profile-address">${icon('pin')} ${esc(fullAddress(b))}</p>
         <div class="profile-action-bar">
           ${bookCfg && (b.sample || b.whatsapp) ? `<button class="btn btn-purple" id="profBook"${sampleLock(b)}>${icon('calendar')} ${esc(bookCfg.cta)}</button>` : ''}
@@ -747,7 +751,7 @@ function renderProfilePage(b) {
 
   $('#profileBack').onclick = showCustomer;
   $('#crumbHome').onclick = showCustomer;
-  $('#crumbCat').onclick = () => { showCustomer(); setCategory(b.category); scrollTo('#businesses'); };
+  $('#crumbCat').onclick = () => { showCustomer(); setCategory(browseCategory(b.category)); scrollTo('#businesses'); };
   $('#profCall').onclick = () => showPhoneModal(b.id);
   $('#sideCall')?.addEventListener('click', () => showPhoneModal(b.id));
   $('#profEnquire')?.addEventListener('click', () => openEnquiry(b.id));
@@ -810,7 +814,6 @@ function renderProfileTabContent(b, allReviews) {
   }
   if (activeProfileTab === 'reviews') {
     const voted = new Set(readStore(helpfulStoreKey));
-    const replies = readObjStore(repliesStoreKey);
     const counts = [5, 4, 3, 2, 1].map(star => allReviews.filter(r => Number(r.rating) === star).length);
     const maxTotal = Math.max(allReviews.length, 1);
     const filtered = allReviews.filter(r => {
@@ -849,13 +852,11 @@ function renderProfileTabContent(b, allReviews) {
       <div class="review-list">${filtered.length ? filtered.map(r => {
         const isVoted = voted.has(r.id);
         const helpfulCount = Number(r.helpful || 0) + (isVoted ? 1 : 0);
-        const ownerReply = replies[r.id];
         return `<article class="review-item">
           <div class="review-item-head"><b>${esc(r.author)}</b><small>${esc(r.date)}</small></div>
           <div class="review-stars" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
           <p style="margin-top:6px">${esc(r.text)}</p>
           ${r.tags?.length ? `<div class="review-tags">${r.tags.map(t => `<span class="review-tag">${esc(t)}</span>`).join('')}</div>` : ''}
-          ${ownerReply ? `<div class="owner-reply"><b>Response from ${esc(b.name)}</b><p>${esc(ownerReply)}</p></div>` : ''}
           <div class="review-foot">
             <button type="button" class="helpful-btn ${isVoted ? 'voted' : ''}" data-helpful="${esc(r.id)}">👍 Helpful (${helpfulCount})</button>
           </div>
@@ -874,11 +875,18 @@ function renderProfileTabContent(b, allReviews) {
     </section>`;
   }
   if (!b.sample) {
-    const facts = [[t('regCategory'), catLabel(b.category)], [t('townLabel'), townOf(b)], [t('regPhone'), b.phone]];
+    const facts = [
+      ['rfCategory', esc(catLabel(b.category))], ['townLabel', esc(townOf(b))], ['rfPhone', esc(b.phone)],
+      ['rfHours', b.hours && esc(formatHours(b.hours, hoursText()))], ['rfYear', b.established && Number(b.established)],
+      ['rfWebsite', b.website && `<a href="${esc(b.website)}" target="_blank" rel="noopener nofollow ugc">${esc(b.website.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>`],
+    ].filter(([, value]) => value);
     return `<section class="profile-panel">
     <h2>${esc(b.name)}</h2>
-    <p>${esc(t('ownerSubmitted'))}</p>
-    <dl class="profile-facts">${facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd style="font-size:15px">${esc(value)}</dd></div>`).join('')}</dl>
+    ${b.description ? `<p class="profile-description">${esc(b.description)}</p>` : ''}
+    <dl class="profile-facts">${facts.map(([key, value]) => `<div><dt>${esc(t(key))}</dt><dd style="font-size:15px">${value}</dd></div>`).join('')}</dl>
+    ${b.payments?.length ? `<h3 style="font-size:15px;margin-top:18px">${esc(t('rfPayments'))}</h3>
+    <div class="payment-pills">${b.payments.map(name => `<span>${esc(t(`pay:${name}`))}</span>`).join('')}</div>` : ''}
+    <p style="margin-top:16px">${esc(t('ownerSubmitted'))}</p>
   </section>`;
   }
   return `<section class="profile-panel">
@@ -895,100 +903,9 @@ function renderProfileTabContent(b, allReviews) {
   </section>`;
 }
 
-/* ---------- Free Listing / Registration ---------- */
-const REGISTRATION_ERRORS = { name: 'regNameError', phone: 'regPhoneError', address: 'regAddressError' };
-function openRegistration() {
-  // The town already chosen on the site, or the launch town when none is.
-  const town = townCenters[townSelect.value] ? townSelect.value : DEFAULT_TOWN;
-  let pin = null, submitting = false;
-  openModal(t('regTitle'), t('regIntro'));
-  $('#modalOk').hidden = true;
-  const field = (name, label, max, placeholder, type = 'text') => `<label>${esc(label)}<input name="${name}" type="${type}" required maxlength="${max}" placeholder="${esc(placeholder)}" aria-describedby="reg-${name}-error"><small class="field-error" id="reg-${name}-error" hidden></small></label>`;
-  $('#modalExtra').innerHTML = `<form id="registrationForm" class="registration-form" novalidate>
-    <div class="registration-town">${icon('pin')}<span><b>${esc(t('regTown').replace('{town}', town).replace('{district}', districtOf[town]))}</b><small>${esc(t('regTownHint'))}</small></span></div>
-    ${field('name', t('regName'), 60, 'e.g. Riverside Cafe')}
-    <label>${esc(t('regCategory'))}<select name="category">${REGISTRATION_CATEGORIES.map(name => `<option value="${esc(name)}">${esc(catLabel(name))}</option>`).join('')}</select></label>
-    ${field('phone', t('regPhone'), 20, 'e.g. 077 456 7890', 'tel')}
-    ${field('address', t('regAddress'), 80, `e.g. 24 Main Street, ${town}`)}
-    <div class="map-pick-label"><b>${esc(t('regPin'))}</b><small id="selectedCoords">${esc(t('regPinHint'))}</small></div>
-    <div id="registrationMap" class="mini-map"></div>
-    <p class="registration-note">${esc(t('regPublicNote'))}</p>
-    <p class="field-error" id="registrationError" role="alert" hidden></p>
-    <button class="btn btn-purple" type="submit">${esc(t('regSubmit'))}</button></form>`;
-  const form = $('#registrationForm'), submitButton = $('button[type=submit]', form), formError = $('#registrationError');
-  const drawPicker = () => import('./map.js').then(module => module.renderLocationPicker(townCenters[town], coords => {
-    pin = coords;
-    $('#selectedCoords').textContent = `${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}`;
-    drawPicker();
-  }, pin)).catch(() => { const box = $('#registrationMap'); if (box) box.textContent = t('regMapError'); });
-  drawPicker();
-
-  const showFieldError = (name, message) => {
-    const input = form.elements[name], error = $(`#reg-${name}-error`, form);
-    error.textContent = message;
-    error.hidden = !message;
-    input.setAttribute('aria-invalid', String(Boolean(message)));
-  };
-  const showFormError = message => { formError.textContent = message; formError.hidden = !message; };
-  /** Marks the listed fields, moves to the first one and says whether there were any. */
-  const showErrors = names => {
-    Object.keys(REGISTRATION_ERRORS).forEach(name => showFieldError(name, names.includes(name) ? t(REGISTRATION_ERRORS[name]) : ''));
-    const first = Object.keys(REGISTRATION_ERRORS).find(name => names.includes(name));
-    if (first) form.elements[first].focus();
-    return Boolean(first);
-  };
-  Object.keys(REGISTRATION_ERRORS).forEach(name => form.elements[name].addEventListener('input', () => showFieldError(name, '')));
-
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (submitting) return;
-    showFormError('');
-    const values = Object.fromEntries(new FormData(form));
-    const invalid = [
-      values.name.trim().length < 2 && 'name',
-      !normalizePhone(values.phone) && 'phone',
-      values.address.trim().length < 2 && 'address'
-    ].filter(Boolean);
-    if (showErrors(invalid)) return;
-
-    submitting = true;
-    submitButton.disabled = true;
-    submitButton.textContent = t('regSending');
-    form.setAttribute('aria-busy', 'true');
-    let outcome;
-    try {
-      const response = await fetch('/api/businesses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, town, location: pin && { lat: pin[0], lng: pin[1] } }),
-        signal: AbortSignal.timeout(20000)
-      });
-      const { error } = await response.json().catch(() => ({}));
-      outcome = response.status === 201 ? { done: true } : { code: error?.code, fields: error?.fields || [] };
-    } catch {
-      outcome = { code: 'network', fields: [] };
-    }
-    submitting = false;
-    const stillOpen = form.isConnected && modal.classList.contains('open');
-    if (outcome.done) {
-      const text = t('regDoneText').replace('{name}', values.name.trim());
-      if (stillOpen) openModal(t('regDoneTitle'), text, '', '', t('ok')); else toast(t('regDoneTitle'));
-      return;
-    }
-    const message = t({ duplicate: 'regDuplicate', invalid: 'regInvalid' }[outcome.code] || 'regFailed');
-    if (!stillOpen) { toast(message); return; }
-    submitButton.disabled = false;
-    submitButton.textContent = t('regSubmit');
-    form.removeAttribute('aria-busy');
-    showErrors(outcome.fields);
-    showFormError(message);
-  };
-}
-$('#registerBtn').onclick = openRegistration;
-$('#headerFreeList')?.addEventListener('click', openRegistration);
-
-/* ---------- Navigation and dashboard ---------- */
-const customerHome = $('#home'), dashboardView = $('#dashboardView'), menuBtn = $('#menuBtn'), mainNav = $('#mainNav');
+/* ---------- Pages and navigation ---------- */
+const customerHome = $('#home'), menuBtn = $('#menuBtn'), mainNav = $('#mainNav');
+const views = { home: customerHome, profile: profileView, register: $('#registerView'), login: $('#loginView'), dashboard: $('#dashboardView') };
 let savedScroll = 0;
 const siteHeader = $('.site-header');
 function syncHeaderBackdrop() {
@@ -999,30 +916,31 @@ window.addEventListener('scroll', syncHeaderBackdrop, { passive: true });
 window.addEventListener('resize', syncHeaderBackdrop);
 syncHeaderBackdrop();
 function closeMenu() { mainNav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
-function showDashboard() {
+/** Shows one page and hides the others. Going home returns to where the visitor was. */
+function showView(name) {
   closeMenu();
-  if (!dashboardView.hidden) return;
   if (!customerHome.hidden) savedScroll = window.scrollY;
-  customerHome.hidden = true;
-  profileView.hidden = true;
-  dashboardView.hidden = false;
-  document.body.classList.add('in-dashboard');
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  Object.entries(views).forEach(([key, view]) => { view.hidden = key !== name; });
+  document.body.classList.toggle('in-dashboard', name === 'dashboard');
+  document.body.classList.toggle('in-form', name === 'register' || name === 'login');
+  window.scrollTo({ top: name === 'home' ? savedScroll : 0, behavior: 'instant' });
   syncHeaderBackdrop();
-  renderTasks();
-  syncDashboard();
-  drawRankChart();
 }
 function showCustomer() {
-  if (!customerHome.hidden) return;
-  dashboardView.hidden = true;
-  profileView.hidden = true;
-  customerHome.hidden = false;
-  document.body.classList.remove('in-dashboard');
-  window.scrollTo({ top: savedScroll, behavior: 'instant' });
-  syncHeaderBackdrop();
+  if (customerHome.hidden) showView('home'); else closeMenu();
 }
-$$('[data-open-dashboard]').forEach(button => button.onclick = showDashboard);
+const owner = initOwner({
+  $, $$, esc, t, catLabel, hoursText, toast, openModal, showView,
+  showHome: showCustomer,
+  chosenTown: () => townSelect.value,
+  /** The owner's listing may have been approved after this page loaded, so it is added when missing. */
+  openListing(record) {
+    if (!findBusiness(record.id)) { businesses.unshift(toListing(record)); renderBusinesses(); }
+    openProfile(record.id);
+  },
+});
+$('#registerBtn').onclick = owner.openRegister;
+$('#headerFreeList')?.addEventListener('click', owner.openRegister);
 $('#customerViewBtn').onclick = showCustomer;
 menuBtn.onclick = () => menuBtn.setAttribute('aria-expanded', String(mainNav.classList.toggle('open')));
 $$('.main-nav a, .brand').forEach(link => link.addEventListener('click', event => {
@@ -1046,294 +964,6 @@ $('#dashGreeting').textContent = hour < 12 ? 'Good morning' : hour < 17 ? 'Good 
 $('#dashDate').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 $('#year').textContent = now.getFullYear();
 
-const rankHistory = [['Jul', 10], ['Aug', 9], ['Sep', 10], ['Oct', 10], ['Nov', 8], ['Dec', 6]];
-function drawRankChart() {
-  const box = $('#rankChart'), width = box.clientWidth, height = 230;
-  if (!width) return;
-  const left = 44, right = 28, top = 16, bottom = 34, worst = 12;
-  const step = (width - left - 28 - right) / (rankHistory.length - 1);
-  const x = i => left + 28 + i * step;
-  const y = rank => top + (rank - 1) * (height - top - bottom) / (worst - 1);
-  const points = rankHistory.map(([, rank], i) => `${x(i).toFixed(1)},${y(rank).toFixed(1)}`);
-  box.innerHTML = `<svg width="${width}" height="${height}" role="img" aria-label="Local rank by month: ${rankHistory.map(([m, r]) => `${m} number ${r}`).join(', ')}">
-    ${[1, 4, 8, 12].map(rank => `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(rank)}" y2="${y(rank)}"/><text x="${left - 12}" y="${y(rank) + 4}" text-anchor="end">#${rank}</text>`).join('')}
-    <polyline class="chart-line" points="${points.join(' ')}"/>
-    ${rankHistory.map(([month, rank], i) => `<g class="point ${i === rankHistory.length - 1 ? 'last' : ''}"><rect x="${x(i) - step / 2}" y="0" width="${step}" height="${height}" fill="transparent"/><circle cx="${x(i)}" cy="${y(rank)}" r="5"/><text class="value" x="${x(i)}" y="${y(rank) - 14}" text-anchor="middle">#${rank}</text><text x="${x(i)}" y="${height - 8}" text-anchor="middle">${month}</text></g>`).join('')}
-  </svg>`;
-}
-new ResizeObserver(drawRankChart).observe($('#rankChart'));
-
-const defaultTasks = [['Add five recent photos of your shop', 'Profile'], ['Reply to 3 customer reviews', 'Reviews'], ['Share a weekend offer with locals', 'Promotion']];
-const taskKey = 'kohomada-demo-tasks';
-function renderTasks() {
-  $('#taskList').innerHTML = defaultTasks.map(([task, area], i) => `<label class="task-row"><input type="checkbox" data-task="${i}"><span>${task}</span><small>${area}</small></label>`).join('');
-  const update = () => {
-    const done = readStore(taskKey);
-    $$('[data-task]').forEach(input => input.checked = done.includes(Number(input.dataset.task)));
-    $('#taskCount').textContent = `${done.length} of ${defaultTasks.length} done`;
-    $('#taskProgress').style.width = `${Math.min(done.length / defaultTasks.length, 1) * 100}%`;
-  };
-  $$('[data-task]').forEach(input => input.onchange = () => {
-    const id = Number(input.dataset.task), rest = readStore(taskKey).filter(value => value !== id);
-    writeStore(taskKey, input.checked ? [...rest, id] : rest);
-    update();
-  });
-  update();
-}
-const sampleBookings = [
-  { ref: 'KH-2048', business: 'Urban Barber Studio', customer: 'Kavinda Jayawardena', schedule: `${todayIso()} · 5:00 pm`, summary: 'Skin Fade / Taper Cut · Dinesh (Fade specialist)', status: 'Pending confirmation' },
-  { ref: 'KH-2051', business: 'Urban Barber Studio', customer: 'Ashen Mendis', schedule: `${todayIso(1)} · 11:00 am`, summary: 'Full Grooming Package · Kasun (Senior)', status: 'Confirmed' }
-];
-/** The business dashboard is a preview that works on samples in this browser only. */
-const demoToast = text => toast(`${t('demoPrefix')} ${text}`);
-const sampleStatusKey = 'kohomada-sample-booking-status';
-let activeDashBizId = samples[0].id;
-function getActiveDashBiz() {
-  return samples.find(b => b.id === activeDashBizId) || samples[0];
-}
-function saveBizOverride(biz, patch) {
-  Object.assign(biz, patch);
-  const all = readObjStore(bizOverridesKey);
-  all[biz.id] = { ...(all[biz.id] || {}), ...patch };
-  writeObjStore(bizOverridesKey, all);
-  renderOffers();
-  renderBusinesses();
-  renderCommunityReviews();
-  syncDashboard();
-}
-function populateDashBizSelect() {
-  const sel = $('#dashBizSelect');
-  if (!sel) return;
-  sel.innerHTML = samples.map(b => `<option value="${esc(b.id)}" ${b.id === activeDashBizId ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
-  sel.onchange = () => {
-    activeDashBizId = sel.value;
-    syncDashboard();
-    drawRankChart();
-    demoToast(`Switched dashboard to ${getActiveDashBiz().name}`);
-  };
-}
-function syncDashboard() {
-  populateDashBizSelect();
-  const b = getActiveDashBiz();
-  if (!b) return;
-  const town = b.place.split(' · ')[0];
-  const district = districtOf[town] || 'Sri Lanka';
-  const allReviews = getReviewsFor(b);
-  const replies = readObjStore(repliesStoreKey);
-  const unanswered = allReviews.filter(r => !replies[r.id]).length;
-  const initials = b.name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-
-  $('#dashBizHeading').textContent = b.name;
-  $('#dashBizLogo').textContent = initials || 'KB';
-  $('#dashBizLoc').textContent = `${town}, ${district}`;
-  $('#dashRankVal').textContent = `#${Number(b.rank)}`;
-  $('#dashChartRank').textContent = `#${Number(b.rank)}`;
-  $('#dashRankSub').innerHTML = `<span class="metric-change">Top local</span> among ${esc(town)} ${esc(b.category.toLowerCase())}`;
-  $('#dashScoreVal').textContent = String(Number(b.score));
-  $('#dashScoreBar').style.width = `${Math.min(Number(b.score), 100)}%`;
-
-  $('#dashEnqVal').textContent = '186';
-
-  // Live reviews summary
-  const avgNum = parseFloat(b.rating) || 0;
-  $('#dashRevScore').textContent = String(b.rating);
-  $('#dashRevStars').style.setProperty('--fill', `${Math.round((avgNum / 5) * 100)}%`);
-  $('#dashRevCount').textContent = `Based on ${b.reviews} sample reviews`;
-  $('#dashRevBadge').textContent = String(unanswered);
-  const maxR = Math.max(allReviews.length, 1);
-  const pct = fn => Math.round((allReviews.filter(fn).length / maxR) * 100);
-  $('#dashRevBars').innerHTML = [
-    ['5 star', pct(r => Number(r.rating) === 5)],
-    ['4 star', pct(r => Number(r.rating) === 4)],
-    ['3 star', pct(r => Number(r.rating) === 3)],
-    ['1–2 star', pct(r => Number(r.rating) <= 2)]
-  ].map(([label, p]) => `<div><span>${label}</span><div class="bar"><i style="width:${p}%"></i></div><span>${p}%</span></div>`).join('');
-
-  // Live profile completeness %
-  const checks = [Boolean(b.address), Boolean(b.open), Boolean(b.about), Boolean(b.offer), (b.catalogue || []).length >= 2];
-  const compPct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  $('#dashCompTitle').textContent = `Your profile is ${compPct}% complete`;
-  $('#dashCompBar').style.width = `${compPct}%`;
-
-  // Live active promotion panel
-  $('#dashPromoTitle').textContent = b.offer ? 'Sample promotion' : 'No active promotion yet';
-  $('#dashPromoBody').textContent = b.offer || 'Share a simple local offer or weekend discount to attract more nearby customers.';
-
-  renderDashboardBookings();
-  renderLeads();
-}
-
-function openBusinessEditor() {
-  const b = getActiveDashBiz();
-  if (!b) return;
-  let workingCat = [...(b.catalogue || [])];
-  const renderEditor = () => {
-    openModal(`Edit business · ${b.name}`, t('demoSavedHere'));
-    $('#modalOk').hidden = true;
-    $('#modalExtra').innerHTML = `<form id="bizEditForm" class="registration-form">
-      <label>Opening hours<input name="open" required maxlength="40" value="${esc(b.open || '')}"></label>
-      <label>Street address<input name="address" required maxlength="90" value="${esc(b.address || '')}"></label>
-      <label>About your business<input name="about" required maxlength="240" value="${esc(b.about || '')}"></label>
-      <div>
-        <b style="font-size:13px;display:block;margin-bottom:4px">Services &amp; Prices (${workingCat.length})</b>
-        <div class="service-edit-list">${workingCat.map((item, idx) => `<div class="service-edit-row">
-          <span><b>${esc(item.name)}</b> · ${esc(item.price)}</span>
-          <button type="button" data-del-svc="${idx}">Remove</button>
-        </div>`).join('')}</div>
-        <div class="service-add-grid">
-          <input id="newSvcName" maxlength="50" placeholder="Add service (e.g. Beard Spa)">
-          <input id="newSvcPrice" maxlength="24" placeholder="Rs. 1,500">
-          <button type="button" class="btn btn-soft" id="addSvcBtn">Add</button>
-        </div>
-      </div>
-      <button class="btn btn-purple" type="submit">Save business changes</button>
-    </form>`;
-    $$('[data-del-svc]', $('#modalExtra')).forEach(btn => btn.onclick = () => {
-      workingCat.splice(Number(btn.dataset.delSvc), 1);
-      renderEditor();
-    });
-    $('#addSvcBtn').onclick = () => {
-      const sName = $('#newSvcName').value.trim(), sPrice = $('#newSvcPrice').value.trim() || 'On enquiry';
-      if (!sName) return;
-      workingCat.push({ name: sName, price: sPrice, note: 'Added by owner' });
-      renderEditor();
-    };
-    $('#bizEditForm').onsubmit = event => {
-      event.preventDefault();
-      const data = new FormData(event.target);
-      saveBizOverride(b, {
-        open: String(data.get('open')).trim(),
-        address: String(data.get('address')).trim(),
-        about: String(data.get('about')).trim(),
-        catalogue: workingCat
-      });
-      closeModal();
-      demoToast('sample business updated');
-    };
-  };
-  renderEditor();
-}
-
-function openPromotionsManager() {
-  const b = getActiveDashBiz();
-  if (!b) return;
-  openModal(`Promotions · ${b.name}`, t('demoSavedHere'));
-  $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<form id="promoForm" class="registration-form">
-    <label>Active offer text<input name="offer" maxlength="100" value="${esc(b.offer || '')}" placeholder="e.g. 20% off weekday mornings before 12 pm"></label>
-    <div style="display:flex;gap:8px">
-      <button class="btn btn-purple" type="submit" style="flex:1">Publish promotion</button>
-      ${b.offer ? `<button class="btn btn-white" type="button" id="clearPromoBtn">Remove</button>` : ''}
-    </div>
-  </form>`;
-  $('#promoForm').onsubmit = event => {
-    event.preventDefault();
-    const offer = String(new FormData(event.target).get('offer')).trim();
-    saveBizOverride(b, { offer });
-    closeModal();
-    demoToast(offer ? 'sample promotion updated' : 'sample promotion cleared');
-  };
-  $('#clearPromoBtn')?.addEventListener('click', () => {
-    saveBizOverride(b, { offer: '' });
-    closeModal();
-    demoToast('sample promotion removed');
-  });
-}
-
-function updateBookingStatus(ref, newStatus) {
-  writeObjStore(sampleStatusKey, { ...readObjStore(sampleStatusKey), [ref]: newStatus });
-  renderDashboardBookings();
-  demoToast(`sample booking ${ref} marked ${newStatus.toLowerCase()}`);
-}
-function renderDashboardBookings() {
-  const box = $('#dashBookingsList'), badge = $('#dashBookingsCount'), navBadge = $('#dashBookNavBadge');
-  if (!box) return;
-  const sampleOverrides = readObjStore(sampleStatusKey);
-  const all = sampleBookings.map(s => ({ ...s, status: sampleOverrides[s.ref] || s.status }));
-  const pendingCount = all.filter(b => b.status === 'Pending confirmation').length;
-  if (badge) badge.textContent = pendingCount ? `${pendingCount} pending · ${all.length} total` : `${all.length} ${all.length === 1 ? 'booking' : 'bookings'}`;
-  if (navBadge) navBadge.textContent = String(pendingCount);
-  box.innerHTML = all.map(b => `<div class="lead-row">
-    <div>
-      <b>${esc(b.customer)} · ${esc(t('sample'))}</b>
-      <p>${esc(b.summary)} <small style="color:var(--muted)">(${esc(b.business)})</small></p>
-    </div>
-    <div style="text-align:right">
-      <span class="booking-status ${statusClass(b.status)}">${esc(statusLabel(b.status))} · ${esc(b.ref)}</span>
-      <div style="margin-top:4px;font-size:12px;color:var(--purple);font-weight:600">${esc(b.schedule)}</div>
-      ${b.status === 'Pending confirmation' ? `<div class="dash-book-actions">
-        <button type="button" class="btn btn-purple" data-dash-confirm="${esc(b.ref)}">${esc(t('dashConfirm'))}</button>
-        <button type="button" class="btn-decline" data-dash-decline="${esc(b.ref)}">${esc(t('dashDecline'))}</button>
-      </div>` : b.status === 'Confirmed' ? `<div class="dash-book-actions">
-        <button type="button" class="btn btn-soft" data-dash-complete="${esc(b.ref)}">Mark completed</button>
-      </div>` : ''}
-    </div>
-  </div>`).join('');
-  $$('[data-dash-confirm]', box).forEach(btn => btn.onclick = () => updateBookingStatus(btn.dataset.dashConfirm, 'Confirmed'));
-  $$('[data-dash-decline]', box).forEach(btn => btn.onclick = () => updateBookingStatus(btn.dataset.dashDecline, 'Declined'));
-  $$('[data-dash-complete]', box).forEach(btn => btn.onclick = () => updateBookingStatus(btn.dataset.dashComplete, 'Completed'));
-}
-const sampleLeads = [
-  { id: 'lead-1', business: 'Urban Barber Studio', customer: 'Chamara Wijesinghe', note: 'Looking for a Saturday 10 am skin fade + beard trim slot.', time: '2 hrs ago' },
-  { id: 'lead-2', business: 'Urban Barber Studio', customer: 'Sahan Perera', note: 'Enquiring about groom grooming package pricing.', time: 'Yesterday' }
-];
-function renderLeads() {
-  const box = $('#leadsList'), badge = $('#leadsCount');
-  if (!box) return;
-  const contacted = new Set(readStore(contactedLeadsKey));
-  const leads = sampleLeads;
-  if (badge) badge.textContent = `${leads.length} ${leads.length === 1 ? 'lead' : 'leads'}`;
-  box.innerHTML = leads.map(l => {
-    const isDone = contacted.has(l.id);
-    return `<div class="lead-row">
-      <div><b>${esc(l.customer)} · ${esc(t('sample'))}</b><p>${esc(l.note)} <small style="color:var(--muted)">(${esc(l.business)})</small></p></div>
-      <div style="text-align:right">
-        <small>${esc(l.time)}</small>
-        <div class="lead-actions">
-          <button type="button" class="btn btn-whatsapp" disabled>WhatsApp</button>
-          <button type="button" class="btn ${isDone ? 'btn-soft' : 'btn-white'}" data-lead-done="${esc(l.id)}">${isDone ? '✓ Contacted' : 'Mark contacted'}</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-  $$('[data-lead-done]', box).forEach(btn => btn.onclick = () => {
-    const id = btn.dataset.leadDone;
-    const set = new Set(readStore(contactedLeadsKey));
-    if (!set.delete(id)) set.add(id);
-    writeStore(contactedLeadsKey, [...set]);
-    renderLeads();
-  });
-}
-const reviewsNote = () => openDashboardReviews();
-function openDashboardReviews() {
-  const b = getActiveDashBiz();
-  const all = getReviewsFor(b);
-  const replies = readObjStore(repliesStoreKey);
-  openModal(`Customer reviews · ${b.name}`, t('demoSavedHere'));
-  $('#modalOk').hidden = true;
-  $('#modalExtra').innerHTML = `<div class="dash-review-modal-list">${all.map(r => `
-    <article class="review-item">
-      <div class="review-item-head"><b>${esc(r.author)}</b><small>${esc(r.date)}</small></div>
-      <div class="review-stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
-      <p style="margin-top:6px">${esc(r.text)}</p>
-      ${replies[r.id]
-        ? `<div class="owner-reply"><b>Your reply</b><p>${esc(replies[r.id])}</p></div>`
-        : `<form class="dash-reply-form" data-reply-id="${esc(r.id)}"><input name="reply" required maxlength="180" placeholder="Write a thank-you or response…"><button class="btn btn-purple" type="submit">Reply</button></form>`}
-    </article>`).join('')}</div>`;
-  $$('[data-reply-id]', $('#modalExtra')).forEach(form => form.onsubmit = event => {
-    event.preventDefault();
-    const id = form.dataset.replyId;
-    const reply = String(new FormData(form).get('reply')).trim();
-    if (!reply) return;
-    const store = readObjStore(repliesStoreKey);
-    store[id] = reply;
-    writeObjStore(repliesStoreKey, store);
-    syncDashboard();
-    demoToast('reply added to the sample review');
-    openDashboardReviews();
-  });
-}
-
 /* ---------- Homepage Community Reviews & Platform Feedback ---------- */
 function renderCommunityReviews() {
   const grid = $('#communityGrid');
@@ -1353,20 +983,6 @@ function renderCommunityReviews() {
 $('#quickRateBiz')?.addEventListener('click', () => openModal(t('rateBizBtn'), t('reviewsClosed')));
 ['#openSiteFeedback', '#floatSupport'].forEach(selector => $(selector)?.addEventListener('click', () => openModal(t('siteFeedbackBtn'), t('feedbackClosed'))));
 $('#floatWhatsapp')?.addEventListener('click', () => toast(t('supportClosed')));
-$('#refreshTips').onclick = () => { syncDashboard(); demoToast('dashboard refreshed'); };
-$('#tipAction').onclick = openPromotionsManager;
-$('#openPublicProfile')?.addEventListener('click', () => openProfile(getActiveDashBiz().id));
-$('#reviewsAction').onclick = reviewsNote;
-$('#completeProfile').onclick = openBusinessEditor;
-$$('.dash-nav a').forEach(link => link.addEventListener('click', event => {
-  event.preventDefault();
-  const target = link.getAttribute('href');
-  if (target === '#dash-promos') { openPromotionsManager(); return; }
-  if (target === '#dash-profile') { openBusinessEditor(); return; }
-  $$('.dash-nav a').forEach(item => item.classList.toggle('dash-active', item === link));
-  if (target === '#dash-overview') window.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); else scrollTo(target, 'center');
-}));
-
 /* ---------- Top Kohomada Score showcase slider ---------- */
 let showcaseSlideIndex = 0;
 function getTopScoreBusinesses() {
@@ -1441,7 +1057,7 @@ $('#showcaseTrack')?.addEventListener('scroll', () => requestAnimationFrame(sync
 renderShowcaseTopScores();
 
 /* ---------- Top discounts ---------- */
-// Reads the same offer text that owners edit in the dashboard, so a new promotion shows up here too.
+// Only the samples have offers so far.
 function readDiscount(offer = '') {
   const match = offer.match(/(\d+)\s*%|Rs\.?\s*([\d,]+)(?=\s*off)/i);
   if (!match || !/\b(off|discount)\b/i.test(offer)) return null;
@@ -1538,6 +1154,9 @@ function applyLanguage(lang, announce = false) {
   syncNavbarLocation();
   syncSearchLocationOptions();
   const heroH1 = $('#heroHeadline');
+  $$('[data-category-name]').forEach(el => { el.textContent = catLabel(el.dataset.categoryName); });
+  $$('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  $$('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   if (heroH1) heroH1.innerHTML = t('heroTitleHtml');
   if (searchInput) searchInput.placeholder = t('searchPlaceholder');
   $('#dashGreeting').textContent = hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening');
@@ -1546,8 +1165,7 @@ function applyLanguage(lang, announce = false) {
   renderBusinesses();
   renderShowcaseTopScores();
   renderCommunityReviews();
-  renderDashboardBookings();
-  renderLeads();
+  owner.onLanguage();
   if (!profileView.hidden && activeProfileId) {
     const currentBiz = findBusiness(activeProfileId);
     if (currentBiz) renderProfilePage(currentBiz);

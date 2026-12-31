@@ -18,10 +18,10 @@ const secrets = [];
 for (const file of ['.env.local', '.env.production.local']) {
   if (!existsSync(file)) continue;
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const match = /^(MONGODB_URI|AUTH_SECRET)=(.+)$/.exec(line);
+    const match = /^(MONGODB_URI|AUTH_SECRET|BLOB_READ_WRITE_TOKEN)=(.+)$/.exec(line);
     if (!match) continue;
     const value = match[2].replace(/^["']|["']$/g, '');
-    if (match[1] === 'AUTH_SECRET' && value.length >= 16) secrets.push(value);
+    if (match[1] !== 'MONGODB_URI' && value.length >= 16) secrets.push(value);
     if (match[1] === 'MONGODB_URI') {
       try {
         const password = decodeURIComponent(new URL(value).password);

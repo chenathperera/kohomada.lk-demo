@@ -66,6 +66,7 @@ td:first-child { min-width: 150px; font-weight: 600; overflow-wrap: anywhere; }
 .details dt, .details dd { padding: 13px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .details dt { color: var(--muted); font-size: 13px; }
 .details :nth-last-child(-n+2) { border-bottom: 0; }
+.details .logo { display: block; width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 12px; object-fit: contain; }
 .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
 .login { display: grid; place-items: center; min-height: 100dvh; padding: 20px; }

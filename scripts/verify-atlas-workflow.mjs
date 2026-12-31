@@ -17,24 +17,46 @@ const origin = 'http://127.0.0.1:4100';
 let server;
 let connected = false;
 let cookie;
+let ownerCookie;
 let testId;
+const ownerEmail = `atlas-verify-owner-${randomUUID()}@example.invalid`;
+const ownerPassword = randomBytes(24).toString('hex');
 const form = {
-  name: marker, category: 'Other services', phone: '0770000000',
-  address: 'TEST RECORD - temporary deployment verification', town: 'Weliweriya', location: null,
+  name: marker, category: 'Services', businessType: 'Other', brNumber: 'VERIFY-BR-1234', yearEstablished: '2020',
+  hours: { days: ['mon', 'tue'], open24: false, opens: '08:30', closes: '20:00' }, payments: ['Cash'],
+  description: 'TEST RECORD - temporary deployment verification', ownerName: 'Verification Owner',
+  email: ownerEmail, password: ownerPassword, phone: '0770000000', district: 'Gampaha', town: 'Weliweriya',
+  address: 'TEST RECORD - temporary deployment verification', website: '',
 };
 
-async function request(path, { method = 'GET', body, authenticated = false, requestOrigin = origin } = {}) {
+async function request(path, { method = 'GET', body, authenticated = false, as = cookie, requestOrigin = origin } = {}) {
+  const multipart = body instanceof FormData;
   return fetch(`${origin}${path}`, {
     method, signal: AbortSignal.timeout(25000), redirect: 'manual',
-    headers: { Origin: requestOrigin, ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(authenticated && cookie ? { Cookie: cookie } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    headers: { Origin: requestOrigin, ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
+      ...(authenticated && as ? { Cookie: as } : {}) },
+    ...(body ? { body: multipart ? body : JSON.stringify(body) } : {}),
   });
+}
+function register(details) {
+  const body = new FormData();
+  body.set('data', JSON.stringify(details));
+  return request('/api/businesses', { method: 'POST', body });
+}
+const ownerLogin = () => request('/api/owner/login', { method: 'POST', body: { email: ownerEmail, password: ownerPassword } });
+/** The owner has a password but no session until the business is approved. */
+async function assertNoOwnerAccess(status) {
+  const response = await ownerLogin();
+  assert.equal(response.status, 200, 'Owner password must be accepted');
+  assert.equal((await response.json()).status, status, `Owner must be told the business is ${status}`);
+  assert.equal(response.headers.get('set-cookie'), null, `An owner of a ${status} business must not get a session`);
 }
 async function visible() {
   const response = await request('/api/businesses');
   assert.equal(response.status, 200, 'Public listings must load');
-  const { businesses } = await response.json();
+  const text = await response.text();
+  const { businesses } = JSON.parse(text);
+  assert.ok(![ownerEmail, form.ownerName, form.brNumber].some(value => text.includes(value)), 'Owner details must stay private');
   assert.ok(businesses.every(row => !('status' in row) && !('createdAt' in row)), 'Only public fields are returned');
   return businesses.some(row => row.id === testId);
 }
@@ -50,7 +72,7 @@ try {
   await mongoose.connect(uri, { dbName: 'kohomada', maxPoolSize: 2, serverSelectionTimeoutMS: 15000 });
   connected = true;
   await mongoose.connection.db.command({ ping: 1 });
-  console.log(`Verification business marker: ${marker}; temporary admin ID: ${adminId}.`);
+  console.log(`Verification business marker: ${marker}; temporary admin ID: ${adminId}; temporary owner: ${ownerEmail}.`);
   // Do not touch the permanent admin account or its login/lockout state.
   await mongoose.connection.collection('admins').insertOne({
     _id: adminId, email, passwordHash: await bcrypt.hash(password, 12),
@@ -68,17 +90,22 @@ try {
   assert.ok(ready, 'Production server must become ready');
   assert.equal((await request('/api/admin/businesses')).status, 401, 'Anonymous admin access must be denied');
   assert.equal((await request('/api/auth/login', { method: 'POST', body: { email, password }, requestOrigin: 'https://example.invalid' })).status, 403, 'Cross-origin login must be denied');
-  assert.equal((await request('/api/businesses', { method: 'POST', body: { ...form, unexpected: 'blocked' } })).status, 400, 'Extra registration fields must be rejected');
-  const submitted = await request('/api/businesses', { method: 'POST', body: form });
+  assert.equal((await register({ ...form, status: 'approved' })).status, 400, 'Extra registration fields must be rejected');
+  assert.equal((await request('/api/owner/business')).status, 401, 'Anonymous dashboard access must be denied');
+  const submitted = await register(form);
   assert.equal(submitted.status, 201, 'Registration must succeed');
   const submission = await submitted.json();
   testId = submission.id;
   assert.equal(submission.status, 'pending');
   assert.equal(await visible(), false, 'Pending test record must stay private');
-  assert.equal((await request('/api/businesses', { method: 'POST', body: form })).status, 409, 'Duplicate submission must be blocked');
+  assert.equal((await register(form)).status, 409, 'Duplicate submission must be blocked');
   const testFilter = { _id: new mongoose.Types.ObjectId(testId), 'formData.name': marker, 'formData.phone': '+94770000000' };
   assert.equal((await mongoose.connection.collection('businesses').findOne(testFilter))?.status, 'pending', 'Atlas must store pending registration');
-  console.log('PASS: registration saved in Atlas as pending, hidden publicly, duplicate and invalid fields blocked.');
+  const owner = await mongoose.connection.collection('businessowners').findOne({ email: ownerEmail });
+  assert.equal(String(owner?.businessId), testId, 'Atlas must link the owner account to the business');
+  assert.ok(owner.passwordHash.startsWith('$2') && !JSON.stringify(owner).includes(ownerPassword), 'Owner password must be stored only as a hash');
+  await assertNoOwnerAccess('pending');
+  console.log('PASS: registration saved in Atlas as pending, hidden publicly, duplicate and invalid fields blocked, owner kept out.');
 
   const login = await request('/api/auth/login', { method: 'POST', body: { email, password } });
   assert.equal(login.status, 200, 'Temporary admin must sign in');
@@ -92,8 +119,20 @@ try {
     assert.equal((await request(`/api/admin/businesses/${testId}/status`, { method: 'PATCH', body: { status }, authenticated: true })).status, 200, 'Status change must succeed');
     assert.equal((await mongoose.connection.collection('businesses').findOne(testFilter))?.status, status, 'Atlas must store new status');
     assert.equal(await visible(), status === 'approved', 'Public visibility must follow approval');
+    if (status === 'approved') {
+      const signedIn = await ownerLogin();
+      const ownerSetCookie = signedIn.headers.get('set-cookie');
+      assert.ok(ownerSetCookie && /httponly/i.test(ownerSetCookie) && /secure/i.test(ownerSetCookie) && /samesite=strict/i.test(ownerSetCookie), 'Owner cookie security flags must be set');
+      ownerCookie = ownerSetCookie.split(';')[0];
+      const dashboard = await request('/api/owner/business', { authenticated: true, as: ownerCookie });
+      assert.equal(dashboard.status, 200, 'An approved owner must reach the dashboard');
+      assert.equal((await dashboard.json()).business.id, testId, 'The owner must get their own business');
+      assert.equal((await request('/api/admin/businesses', { authenticated: true, as: ownerCookie })).status, 401, 'An owner must not reach admin data');
+    }
   }
-  console.log('PASS: admin sign-in, protected approval/rejection, Atlas status updates, and public visibility.');
+  assert.equal((await request('/api/owner/business', { authenticated: true, as: ownerCookie })).status, 403, 'Rejection must close the dashboard');
+  await assertNoOwnerAccess('rejected');
+  console.log('PASS: admin sign-in, protected approval/rejection, Atlas status updates, public visibility, and owner access.');
   const logout = await request('/api/auth/logout', { method: 'POST', authenticated: true });
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get('set-cookie') ?? '', /max-age=0/i, 'Logout must expire the cookie');
@@ -119,12 +158,15 @@ try {
       const filter = { 'formData.name': marker, 'formData.phone': '+94770000000',
         ...(testId ? { _id: new mongoose.Types.ObjectId(testId) } : {}) };
       await businesses.deleteOne(filter);
+      const owners = mongoose.connection.collection('businessowners');
+      await owners.deleteOne({ email: ownerEmail });
+      assert.equal(await owners.countDocuments({ email: ownerEmail }), 0);
       await mongoose.connection.collection('admins').deleteOne({ _id: adminId, email });
       assert.equal(await businesses.countDocuments(filter), 0);
       assert.equal(await mongoose.connection.collection('admins').countDocuments({ _id: adminId, email }), 0);
-      console.log('PASS: this run\'s exact test business and temporary admin removed; permanent records untouched.');
+      console.log('PASS: this run\'s exact test business, owner and temporary admin removed; permanent records untouched.');
     } catch {
-      console.error(`CLEANUP BLOCKED: inspect only business marker "${marker}" and temporary admin ID ${adminId}.`);
+      console.error(`CLEANUP BLOCKED: inspect only business marker "${marker}" , owner "${ownerEmail}" and temporary admin ID ${adminId}.`);
       process.exitCode = 1;
     }
   }
