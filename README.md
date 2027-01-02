@@ -53,6 +53,7 @@ To go live, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 | `config/registration.ts` | Business types, payment methods and form limits |
 | `config/names.ts` | How category, district and town names are compared: capitals, spaces and hyphens do not count |
 | `config/testimonials.ts` | The testimonials on the home page. These are labelled samples for the demo |
+| `src/sample-listings.js`, `public/sample-listings` | Three sample barber shops for the demo, and their pictures |
 | `legacy` | The old static entry page and server, kept for reference and not used |
 
 ## Good to know
@@ -66,6 +67,7 @@ To go live, follow [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Location photos** are set under Admin > Locations: three photos for a town. Visitors who choose that town see them behind the home page hero (`src/hero.js`), and everyone else sees the normal hero. The chosen town is remembered in the browser.
 - **Only approved records are shown.** Lists that have nothing to show say so.
 - **The six testimonials on the home page are samples.** The people do not exist and each card says "Sample testimonial". They are not in the database and count towards no rating. Replace them with real ones, or remove them, before the real launch.
+- **Three barber shops, in the home page directory and on the Barber shops page, are samples.** They do not exist, and each card says "Sample listing". They follow the real businesses of Weliweriya and are only in `src/sample-listings.js`: the database, the API and the number of businesses know nothing of them, and their buttons only open a note that says so. Empty `SAMPLES` in that file before the real launch.
 - **A business in the wrong category** is moved under Admin > Businesses > the business > Category. Nothing else in its record changes.
 - **Vacancies** are posted by owners of approved businesses in their dashboard, up to 10 each, and shown on `/jobs`. People apply by phone or WhatsApp; the site stores no applications.
 - **Bookings and enquiries** open WhatsApp with a prepared message. The site does not store them.

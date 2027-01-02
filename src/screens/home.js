@@ -7,6 +7,7 @@ import { showTownHero } from '../hero.js';
 import { businessCard, photo, toListing } from '../listings.js';
 import { heroSlugs, onPlace, openLocationPicker, place, placeReady, placesReady, setPlace } from '../location.js';
 import { createResults, showChips } from '../results.js';
+import { addSamples } from '../sample-listings.js';
 import { applyTown, press } from '../search.js';
 import { isOpen, markSection } from '../views.js';
 
@@ -44,9 +45,10 @@ function startDirectory({ register }) {
     grid: $('#businessGrid'), more: $('#moreBtn'), path: '/api/businesses', list: 'businesses',
     query: () => ({ ...place, ...filters, limit: 8 }),
     card: record => businessCard(toListing(record)),
-    drawn({ answer }) {
+    drawn({ items, answer }) {
+      const samples = addSamples($('#businessGrid'), { items, answer }, place, filters); // demo only
       $('#directoryTown').textContent = place.town || place.district || t('yourArea');
-      $('#resultCount').textContent = answer ? fill(answer.total === 1 ? 'countOne' : 'countMany', { count: answer.total, place: place.town || place.district || t('locAll') }) : '';
+      $('#resultCount').textContent = answer ? fill(answer.total === 1 ? 'countOne' : 'countMany', { count: answer.total, place: place.town || place.district || t('locAll') }) + samples : '';
       showChips([[filters.q && `“${filters.q}”`, () => changeDirectory({ q: '' })], [place.town || place.district, () => setPlace('', '')]]);
       drawMap();
     },

@@ -5,6 +5,7 @@ import { $, $$, catLabel, esc, fill, onLanguage, site, t } from '../core.js';
 import { businessCard, toListing } from '../listings.js';
 import { onPlace, openLocationPicker, place, placeReady, setPlace } from '../location.js';
 import { createResults, keepInAddress, showChips } from '../results.js';
+import { addSamples } from '../sample-listings.js';
 import { bindSearch, press } from '../search.js';
 
 export default function start({ register }) {
@@ -20,13 +21,17 @@ export default function start({ register }) {
     grid: $('#results'), more: $('#moreBtn'), path: '/api/businesses', list: 'businesses',
     query: () => ({ category: category?.slug, ...place, ...filters }),
     card: record => businessCard(toListing(record)),
-    drawn: ({ answer }) => { drawCount(answer); drawSpecialties(answer?.specialties); },
+    drawn({ items, answer }) {
+      // Demo only: the sample shops are on the page of their own category, not on the one with all categories.
+      drawCount(answer, category ? addSamples($('#results'), { items, answer }, place, filters, category.name) : '');
+      drawSpecialties(answer?.specialties);
+    },
     empty: emptyState,
   });
   const narrowed = () => Object.entries(filters).some(([key, value]) => key !== 'sort' && value);
 
-  function drawCount(answer) {
-    $('#resultCount').textContent = answer ? fill(answer.total === 1 ? 'countOne' : 'countMany', { count: answer.total, place: place.town || place.district || t('locAll') }) : '';
+  function drawCount(answer, samples) {
+    $('#resultCount').textContent = answer ? fill(answer.total === 1 ? 'countOne' : 'countMany', { count: answer.total, place: place.town || place.district || t('locAll') }) + samples : '';
     showChips([
       [filters.q && `“${filters.q}”`, () => change({ q: '' })],
       [filters.specialty, () => change({ specialty: '' })],

@@ -7,7 +7,7 @@ import { bindGalleries, gallery } from './gallery.js';
 import { bookingCtaSi } from './i18n.js';
 
 /** Every business shown so far, by id. */
-const shown = new Map();
+export const shown = new Map();
 /** Turns a record from the server into what the cards and the profile use. Only submitted details are shown. */
 export function toListing(record) {
   const listing = {
@@ -79,29 +79,38 @@ function cardActions(b) {
   return !b.whatsapp ? call : `${call}<a class="biz-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>
       <button type="button" class="biz-deal" data-contact="${id}">${icon(booking ? 'calendar' : 'tag')} ${esc(booking ? booking.cta : t('getBestDeal'))}</button>`;
 }
-/** Photos on the left and the details on the right. The card itself stacks them when it is narrow, see src/style.css. */
-export function businessCard(b) {
-  const isSaved = saved.has(b.id), id = esc(b.id), offer = b.promotions[0], open = openLabel(b);
-  const overPhoto = `<button type="button" class="save-button${isSaved ? ' saved' : ''}" aria-label="${esc(`${t('save')}: ${b.name}`)}" aria-pressed="${isSaved}" data-save="${id}">${icon('heart')}</button>
-      ${offer ? `<button type="button" class="biz-offer" data-profile="${id}" data-tab="offers">${icon('tag')}<span><b>${esc(offer.badge || offer.title)}</b>${offer.badge ? `<small>${esc(offer.title)}</small>` : ''}</span></button>` : ''}`;
-  return `<article class="business-card" data-business="${id}"><div class="biz-body">
-    ${gallery(b, overPhoto)}
+/**
+ * The frame of a card: photos on the left and the details on the right. The card itself stacks them when it is narrow,
+ * see src/style.css. `attribute` and the other parts are HTML.
+ */
+export const cardFrame = (b, { attribute, photos, title, meta, links, actions }) => `<article class="business-card" ${attribute}><div class="biz-body">
+    ${photos}
     <div class="biz-details">
       <div class="biz-head">${logo(b)}
         <div>
-          <h3><button type="button" data-profile="${id}" title="${esc(b.name)}">${esc(b.name)}</button></h3>
-          <p class="biz-meta"><span>${icon('star-outline')} ${esc(t('dashNoReviews'))}</span>${open}</p>
+          <h3>${title}</h3>
+          <p class="biz-meta">${meta}</p>
         </div>
       </div>
       <p class="biz-address">${icon('pin')}<span>${esc(fullAddress(b))}</span></p>
       <ul class="biz-chips">${chips(b)}</ul>
-      <div class="biz-links">
-        <a target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')} ${esc(t('directions'))}</a>
-        <button type="button" data-profile="${id}">${icon('store')} ${esc(t('viewProfile'))}</button>
-      </div>
-      <div class="biz-actions">${cardActions(b)}</div>
+      <div class="biz-links">${links}</div>
+      <div class="biz-actions">${actions}</div>
     </div>
   </div></article>`;
+export function businessCard(b) {
+  const isSaved = saved.has(b.id), id = esc(b.id), offer = b.promotions[0];
+  const overPhoto = `<button type="button" class="save-button${isSaved ? ' saved' : ''}" aria-label="${esc(`${t('save')}: ${b.name}`)}" aria-pressed="${isSaved}" data-save="${id}">${icon('heart')}</button>
+      ${offer ? `<button type="button" class="biz-offer" data-profile="${id}" data-tab="offers">${icon('tag')}<span><b>${esc(offer.badge || offer.title)}</b>${offer.badge ? `<small>${esc(offer.title)}</small>` : ''}</span></button>` : ''}`;
+  return cardFrame(b, {
+    attribute: `data-business="${id}"`,
+    photos: gallery(b, overPhoto),
+    title: `<button type="button" data-profile="${id}" title="${esc(b.name)}">${esc(b.name)}</button>`,
+    meta: `<span>${icon('star-outline')} ${esc(t('dashNoReviews'))}</span>${openLabel(b)}`,
+    links: `<a target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')} ${esc(t('directions'))}</a>
+        <button type="button" data-profile="${id}">${icon('store')} ${esc(t('viewProfile'))}</button>`,
+    actions: cardActions(b),
+  });
 }
 /** One listener for all cards on the page. Anything with these attributes works, wherever it is drawn. */
 export function bindCards(openProfile) {
