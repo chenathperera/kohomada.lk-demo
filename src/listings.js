@@ -1,8 +1,9 @@
 // Business cards and what a visitor can do from them: call, message, book, get directions and save.
 import { categoryOf, DOCTORS_SLUG } from '../config/categories';
-import { formatHours, openState } from '../lib/hours';
+import { openState } from '../lib/hours';
 import { formatPhone, isMobile } from '../lib/phone';
-import { $, $$, artFor, catLabel, closeModal, esc, fill, getJson, hoursText, icon, lang, openModal, readStore, t, toast, writeStore } from './core.js';
+import { $, $$, artFor, catLabel, closeModal, esc, fill, getJson, icon, lang, openModal, readStore, t, toast, writeStore } from './core.js';
+import { bindGalleries, gallery } from './gallery.js';
 import { bookingCtaSi } from './i18n.js';
 
 /** Every business shown so far, by id. */
@@ -16,6 +17,9 @@ export function toListing(record) {
     coords: record.location ? [record.location.lat, record.location.lng] : null,
     website: /^https?:/i.test(record.website || '') ? record.website : '',
     photos: record.photos ?? [],
+    services: record.services ?? [],
+    /** What the card shows: the profile image first, then the gallery. */
+    images: [...new Set([record.profileImage, ...(record.photos ?? [])].filter(Boolean))],
     promotions: record.promotions ?? [],
   };
   shown.set(listing.id, listing);
@@ -60,33 +64,44 @@ export const doctorFacts = b => categoryOf(b.category).slug !== DOCTORS_SLUG ? [
 ].filter(([, value]) => value);
 
 /* ---------- Cards ---------- */
+/** The owner's logo in a circle, or a neutral shop sign when there is none. */
+const logo = b => `<span class="biz-logo">${icon('store')}${b.logoUrl ? `<img loading="lazy" decoding="async" src="${esc(b.logoUrl)}" alt="${esc(fill('logoAlt', { name: b.name }))}" onerror="this.remove()">` : ''}</span>`;
+
+/** The category, then what the owner says they offer. A doctor's specialty, hospital and fee count as that too. */
+function chips(b) {
+  const doctor = categoryOf(b.category).slug === DOCTORS_SLUG ? [b.doctorSpecialty, b.doctorHospital, b.channelingFee && `${t('feeChip')} LKR ${Number(b.channelingFee).toLocaleString('en-LK')}`] : [];
+  return [catLabel(categoryOf(b.category).name), ...doctor, ...b.services].filter(Boolean).map(text => `<li title="${esc(text)}">${esc(text)}</li>`).join('');
+}
 function cardActions(b) {
   const booking = bookingFor(b.category), id = esc(b.id);
-  const call = `<button type="button" data-call="${id}">${icon('phone')} ${esc(t('call'))}</button>`;
-  return b.whatsapp
-    ? `${call}<a target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>
-      <button type="button" class="deal-btn" data-contact="${id}">${icon(booking ? 'calendar' : 'quote')} ${esc(booking ? booking.cta : t('getBestDeal'))}</button>`
-    // The owner gave a landline.
-    : `${call}<button type="button" disabled title="${esc(t('noWhatsapp'))}">${icon('whatsapp')} ${esc(t('whatsapp'))}</button>
-      <button type="button" class="deal-btn" data-call="${id}">${icon('phone')} ${esc(t('callToAsk'))}</button>`;
+  const call = `<button type="button" class="biz-call" data-call="${id}">${icon('phone')} ${esc(t('call'))}</button>`;
+  // A landline has no WhatsApp, and enquiries are sent there, so the call is all there is.
+  return !b.whatsapp ? call : `${call}<a class="biz-whatsapp" target="_blank" rel="noopener" href="${whatsappUrl(b)}">${icon('whatsapp')} ${esc(t('whatsapp'))}</a>
+      <button type="button" class="biz-deal" data-contact="${id}">${icon(booking ? 'calendar' : 'tag')} ${esc(booking ? booking.cta : t('getBestDeal'))}</button>`;
 }
+/** Photos on the left and the details on the right. The card itself stacks them when it is narrow, see src/style.css. */
 export function businessCard(b) {
-  const isSaved = saved.has(b.id), id = esc(b.id), facts = doctorFacts(b), offer = b.promotions[0];
-  return `<article class="business-card" data-business="${id}">
-    <div class="business-image">${photo(b)}
-      <span class="rank-badge">${esc(catLabel(categoryOf(b.category).name))}</span>
-      <button type="button" class="save-button${isSaved ? ' saved' : ''}" aria-label="${esc(`${t('save')}: ${b.name}`)}" aria-pressed="${isSaved}" data-save="${id}">${icon('heart')}</button>
+  const isSaved = saved.has(b.id), id = esc(b.id), offer = b.promotions[0], open = openLabel(b);
+  const overPhoto = `<button type="button" class="save-button${isSaved ? ' saved' : ''}" aria-label="${esc(`${t('save')}: ${b.name}`)}" aria-pressed="${isSaved}" data-save="${id}">${icon('heart')}</button>
+      ${offer ? `<button type="button" class="biz-offer" data-profile="${id}" data-tab="offers">${icon('tag')}<span><b>${esc(offer.badge || offer.title)}</b>${offer.badge ? `<small>${esc(offer.title)}</small>` : ''}</span></button>` : ''}`;
+  return `<article class="business-card" data-business="${id}"><div class="biz-body">
+    ${gallery(b, overPhoto)}
+    <div class="biz-details">
+      <div class="biz-head">${logo(b)}
+        <div>
+          <h3><button type="button" data-profile="${id}" title="${esc(b.name)}">${esc(b.name)}</button></h3>
+          <p class="biz-meta"><span>${icon('star-outline')} ${esc(t('dashNoReviews'))}</span>${open}</p>
+        </div>
+      </div>
+      <p class="biz-address">${icon('pin')}<span>${esc(fullAddress(b))}</span></p>
+      <ul class="biz-chips">${chips(b)}</ul>
+      <div class="biz-links">
+        <a target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')} ${esc(t('directions'))}</a>
+        <button type="button" data-profile="${id}">${icon('store')} ${esc(t('viewProfile'))}</button>
+      </div>
+      <div class="biz-actions">${cardActions(b)}</div>
     </div>
-    <div class="biz-topline"><h3 title="${esc(b.name)}">${esc(b.name)}</h3></div>
-    <p class="biz-line">${icon('pin')}<span>${esc(fullAddress(b))}</span></p>
-    ${b.hours ? `<p class="biz-line">${icon('clock')}<span>${openLabel(b)} · ${esc(formatHours(b.hours, hoursText()))}</span></p>` : ''}
-    ${facts.length ? `<dl class="biz-facts">${facts.map(([key, value]) => `<div><dt>${esc(t(key))}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : ''}
-    ${offer ? `<div class="biz-offer-line">${icon('tag')}<span>${esc([offer.badge, offer.title].filter(Boolean).join(' · '))}</span></div>` : ''}
-    <div class="biz-quick-actions">${cardActions(b)}</div>
-    <div class="biz-bottom">
-      <a class="btn btn-soft" target="_blank" rel="noopener" href="${directionsUrl(b)}">${icon('route')} ${esc(t('directions'))}</a>
-      <button type="button" class="btn btn-soft" data-profile="${id}">${esc(t('viewProfile'))}</button></div>
-  </article>`;
+  </div></article>`;
 }
 /** One listener for all cards on the page. Anything with these attributes works, wherever it is drawn. */
 export function bindCards(openProfile) {
@@ -99,6 +114,7 @@ export function bindCards(openProfile) {
     else if (save) toggleSaved(save);
     else openProfile(profile, tab);
   });
+  bindGalleries(id => shown.get(id));
 }
 
 /* ---------- Saved businesses ---------- */

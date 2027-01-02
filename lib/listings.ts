@@ -1,5 +1,5 @@
 import 'server-only';
-import { Types, type QueryFilter } from 'mongoose';
+import { Types, type PipelineStage, type QueryFilter } from 'mongoose';
 import { CATEGORIES, categoryOf, DOCTORS_SLUG, findCategory, keysOf, type Category } from '@/config/categories';
 import { DISTRICT_NAMES, DISTRICT_OF, districtNamed, townNamed } from '@/config/locations';
 import { nameKey, namePattern } from '@/config/names';
@@ -14,8 +14,18 @@ type Filter = QueryFilter<BusinessRecord>;
 
 export const LISTING_PAGE_SIZE = 12;
 const MAX_PAGE_SIZE = 24, MAX_IDS = 50, MAX_PROMOTIONS = 12;
-/** Owners' photos are stored in the record and are large. Lists leave out the ones a card does not show. */
-const CARD_FIELDS = { 'formData.photos': 0, 'formData.promotions.bannerUrl': 0 };
+/**
+ * Owners' photos are stored in the record as data URLs and are large. A list only needs to know that a photo is there,
+ * to give it a web address, so the contents are cut off in the database.
+ */
+const withoutContents = (image: string) => ({ $cond: [{ $eq: [{ $substrCP: [image, 0, 5] }, 'data:'] }, 'data:', image] });
+const CARD_FIELDS: PipelineStage[] = [
+  { $set: {
+    'formData.profileImage': withoutContents('$formData.profileImage'),
+    'formData.photos': { $map: { input: '$formData.photos', in: withoutContents('$$this') } },
+  } },
+  { $unset: 'formData.promotions.bannerUrl' },
+];
 export const NEWEST = { createdAt: -1, _id: -1 } as const;
 
 export interface ListingQuery {
@@ -80,7 +90,7 @@ export const inPlace = (district: string, town: string, prefix = 'formData.') =>
 /** Matches the word anywhere in the field, without regard to case. Nothing in it can act as a pattern. */
 export const contains = (word: string) => ({ $regex: word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' });
 
-const SEARCHED = ['name', 'description', 'town', 'district', 'address', 'category', 'doctorSpecialty', 'doctorQualifications', 'doctorTreats', 'doctorHospital']
+const SEARCHED = ['name', 'description', 'town', 'district', 'address', 'category', 'services', 'doctorSpecialty', 'doctorQualifications', 'doctorTreats', 'doctorHospital']
   .map(field => `formData.${field}`);
 /** Every word must be found in at least one public field, or stand for the category, or name the district. */
 const matching = (word: string): Filter => ({
@@ -168,11 +178,15 @@ export async function listBusinesses(query: ListingQuery): Promise<ListingPage> 
   };
   const filter: Filter = query.specialty ? { $and: [base, { 'formData.doctorSpecialty': query.specialty }] } : base;
   const doctors = query.category?.slug === DOCTORS_SLUG;
-  const rows = Business.find(filter, CARD_FIELDS).skip((query.page - 1) * query.limit).limit(query.limit);
+  const byName = query.sort === 'name';
+  const rows = Business.aggregate<BusinessRecord>([
+    { $match: filter },
+    { $sort: byName ? { 'formData.name': 1, _id: 1 } : NEWEST },
+    { $skip: (query.page - 1) * query.limit }, { $limit: query.limit },
+    ...CARD_FIELDS,
+  ]);
   const [records, total, specialties] = await Promise.all([
-    query.sort === 'name'
-      ? rows.sort({ 'formData.name': 1, _id: 1 }).collation({ locale: 'en', strength: 1 }).lean<BusinessRecord[]>()
-      : rows.sort(NEWEST).lean<BusinessRecord[]>(),
+    byName ? rows.collation({ locale: 'en', strength: 1 }) : rows,
     Business.countDocuments(filter),
     doctors ? Business.aggregate<{ _id: string; count: number }>([
       { $match: { $and: [base, { 'formData.doctorSpecialty': { $type: 'string' } }] } },

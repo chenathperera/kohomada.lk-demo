@@ -270,8 +270,7 @@
             </article>
             <article class="dash-panel" id="dash-reviews" data-dash-tabs="overview reviews">
               <h3 data-i18n="dashReviewsTitle">Customer reviews</h3>
-              <div class="review-score"><strong>—</strong><div><span class="stars" style="--fill:0%" aria-hidden="true"></span><small data-i18n="dashNoReviews">No reviews yet</small></div></div>
-              <div class="review-bars" aria-hidden="true"><div><span>5 star</span><div class="bar"><i></i></div><span>0</span></div><div><span>4 star</span><div class="bar"><i></i></div><span>0</span></div><div><span>3 star</span><div class="bar"><i></i></div><span>0</span></div><div><span>1–2 star</span><div class="bar"><i></i></div><span>0</span></div></div>
+              <div class="reviews-soon"><svg class="i" aria-hidden="true"><use href="#i-star-outline"/></svg><b data-i18n="dashNoReviews">No reviews yet</b><p data-i18n="dashReviewsSoon">Reviews will appear here when customer reviews are enabled.</p><p data-i18n="dashReviewsRule">Your star rating will be worked out from reviews that customers write. It cannot be typed in or changed here.</p></div>
               <button class="btn btn-soft" id="reviewsAction" data-i18n="dashAboutReviews">About reviews</button>
             </article>
           </div>
@@ -348,6 +347,20 @@
             </div>
 
             <div class="dash-subblock">
+              <h4 data-i18n="rfLogo">Business Logo</h4>
+              <div class="dash-upload-row">
+                <div class="dash-profile-img-preview dash-logo-preview" id="dashLogoPreview"></div>
+                <div class="dash-upload-actions">
+                  <input type="file" id="dashLogoInput" accept="image/png,image/jpeg,image/webp" aria-label="Business logo" data-i18n-aria="rfLogo" hidden>
+                  <button type="button" class="btn btn-white" id="dashLogoChoose" aria-describedby="dashLogoHint"><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg> <span data-i18n="dashLogoUpload">Upload logo</span></button>
+                  <button type="button" class="auth-link-btn" id="dashLogoRemove" data-i18n="rfLogoRemove" hidden>Remove</button>
+                  <small id="dashLogoHint" data-i18n="dashLogoHint">Shown in the circle beside your business name. Square PNG, JPG or WebP, up to 2 MB.</small>
+                  <p class="dash-status" id="dashLogoStatus" role="status"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-subblock">
               <h4>Business Profile Image</h4>
               <div class="dash-upload-row">
                 <div class="dash-profile-img-preview" id="dashProfileImgPreview"><span>No image</span></div>
@@ -358,6 +371,16 @@
                   <small>Shown on your directory card and public business profile hero.</small>
                 </div>
               </div>
+            </div>
+
+            <div class="dash-subblock">
+              <h4><label for="dashServices" data-i18n="dashServices">Services</label></h4>
+              <form id="dashServicesForm" class="dash-inline-form" novalidate>
+                <input type="text" id="dashServices" name="services" maxlength="220" autocomplete="off" aria-describedby="dashServicesHint dashServicesError" data-i18n-ph="dashServicesPh" placeholder="Haircuts, Beard styling, Hair treatments">
+                <button type="submit" class="btn btn-purple" data-i18n="dashServicesSave">Save services</button>
+              </form>
+              <small class="dash-hint" id="dashServicesHint"></small>
+              <p class="dash-status is-error" id="dashServicesError" role="alert"></p>
             </div>
 
             <div class="dash-subblock">

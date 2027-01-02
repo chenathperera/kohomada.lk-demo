@@ -138,6 +138,7 @@ function overviewTab(b) {
       ['rfWebsite', b.website && `<a href="${esc(b.website)}" target="_blank" rel="noopener nofollow ugc">${esc(b.website.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a>`],
     ])}
     ${links.length ? `${subheading(t('socialTitle'))}<div class="social-link-pills">${links.map(([key, label]) => `<a class="btn btn-soft" href="${esc(b.socialLinks[key])}" target="_blank" rel="noopener nofollow ugc">${esc(label)}</a>`).join('')}</div>` : ''}
+    ${b.services?.length ? `${subheading(t('dashServices'))}<div class="payment-pills">${b.services.map(name => `<span>${esc(name)}</span>`).join('')}</div>` : ''}
     ${b.payments?.length ? `${subheading(t('rfPayments'))}<div class="payment-pills">${b.payments.map(name => `<span>${esc(t(`pay:${name}`))}</span>`).join('')}</div>` : ''}
     <p style="margin-top:16px">${esc(t('ownerSubmitted'))}</p>`;
 }

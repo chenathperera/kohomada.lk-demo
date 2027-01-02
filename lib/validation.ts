@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { findCategory } from '@/config/categories';
 import { JOB_CATEGORIES, JOB_DESCRIPTION_MAX, JOB_TYPES } from '@/config/jobs';
 import { DISTRICT_NAMES, DISTRICT_OF, districtNamed, HERO_IMAGE_COUNT, townNamed } from '@/config/locations';
-import { BUSINESS_TYPES, DESCRIPTION_MAX, DOCTOR_SPECIALTIES, HEALTH_PROVIDER_TYPES, PASSWORD_MIN, PAYMENT_METHODS } from '@/config/registration';
+import { BUSINESS_TYPES, DESCRIPTION_MAX, DOCTOR_SPECIALTIES, HEALTH_PROVIDER_TYPES, PASSWORD_MIN, PAYMENT_METHODS, SERVICE_NAME_MAX, SERVICES_MAX } from '@/config/registration';
 import { DAYS } from './hours';
 import { normalizePhone } from './phone';
 
@@ -160,6 +160,8 @@ export const ownerProfileUpdateSchema = z.strictObject({
     bookingUrl: optional(website),
   }).optional(),
   photos: z.array(imageRef).max(8).optional(),
+  services: z.array(text(2, SERVICE_NAME_MAX)).max(SERVICES_MAX)
+    .transform(list => list.filter((name, i) => list.findIndex(other => other.toLowerCase() === name.toLowerCase()) === i)).optional(),
   promotions: z.array(promotionSchema).max(6).optional(),
 });
 

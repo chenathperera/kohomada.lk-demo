@@ -19,10 +19,14 @@ const esc = (value: string) => value.replace(/[&<>"']/g, c => `&#${c.charCodeAt(
 const both = ({ en, si }: { en: string; si: string }) => `<span data-en="${esc(en)}" data-si="${esc(si)}">${esc(en)}</span>`;
 const label = (name: string) => `<b data-category-name="${esc(name)}">${esc(name)}</b>`;
 
-const tile = (href: string, icon: string, text: string) =>
-  `<a class="category-tile" href="${href}"><span class="category-tile-icon"><svg class="art" aria-hidden="true"><use href="#c-${icon}"/></svg></span>${text}</a>`;
-const tiles = (categories: Category[]) => categories.map(({ slug, icon, name }) => tile(`/categories/${slug}`, icon, label(name))).join('');
-const MORE_TILE = tile('/categories', 'more', '<b data-i18n="moreServices">More services</b>');
+const tile = (href: string, art: string, text: string) =>
+  `<a class="category-tile" href="${href}"><span class="category-tile-icon">${art}</span>${text}</a>`;
+const tiles = (categories: Category[]) => categories
+  .map(({ slug, icon, name }) => tile(`/categories/${slug}`, `<svg class="art" aria-hidden="true"><use href="#c-${icon}"/></svg>`, label(name))).join('');
+/** The home page shows its 13 cards with 3D pictures from public/category-icons. */
+const picture3d = (file: string, alt: string) => `<img class="art" src="/category-icons/${file}.webp" alt="${esc(alt)}" width="200" height="200" loading="lazy" decoding="async">`;
+const homeTiles = () => HOME_CATEGORIES.map(({ slug, name, picture = '' }) => tile(`/categories/${slug}`, picture3d(slug, picture), label(name))).join('')
+  + tile('/categories', picture3d('more-services', 'Four coloured blocks'), '<b data-i18n="moreServices">More services</b>');
 const tileSection = (heading: string, categories: Category[]) => `    <section class="category-section page-categories">
       <div class="wrap">${heading}<div class="category-tiles">${tiles(categories)}</div></div>
     </section>`;
@@ -55,7 +59,7 @@ export function siteMarkup(page: SitePageName, category?: Category): string {
   const parts: Record<string, string> = {
     page: PAGES[page],
     'category options': options(),
-    'home categories': tiles(HOME_CATEGORIES) + MORE_TILE,
+    'home categories': homeTiles(),
     crumbs: category
       ? `<a href="/categories" data-i18n="navCategories">Categories</a><span aria-hidden="true">/</span>${label(category.name)}`
       : '<b data-i18n="navCategories">Categories</b>',

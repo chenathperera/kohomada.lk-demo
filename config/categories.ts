@@ -12,6 +12,8 @@ export interface Category {
   si: string;
   /** The "c-" symbol in src/site.html. */
   icon: string;
+  /** What the 3D picture on the home page shows. The file is public/category-icons/<slug>.webp. */
+  picture?: string;
   /** The "s-" picture in src/site.html, for the categories that have one. */
   scene?: string;
   /** Other saved values that belong here, from older forms. */
@@ -24,73 +26,73 @@ export interface Category {
 
 export const CATEGORIES: Category[] = [
   {
-    slug: 'barber-shops', name: 'Barber shops', si: 'බාබර් සාප්පු', icon: 'barber',
+    slug: 'barber-shops', name: 'Barber shops', si: 'බාබර් සාප්පු', icon: 'barber', picture: 'Barber pole and scissors',
     keywords: ['haircut', 'hair', 'beard', 'trim', 'shave', 'fade', 'grooming', 'salon'],
     heading: { en: 'Find the best barber shops near you', si: 'ඔබ අවට බාබර් සාප්පු සොයාගන්න' },
     intro: { en: 'Haircuts, beard trims and grooming in your town.', si: 'ඔබේ නගරයේ කොණ්ඩා සහ රැවුල් සැකසීම්.' },
   },
   {
-    slug: 'restaurants', name: 'Restaurants', si: 'ආපනශාලා', icon: 'food', aliases: ['Food'],
+    slug: 'restaurants', name: 'Restaurants', si: 'ආපනශාලා', icon: 'food', picture: 'Plate of rice and curry', aliases: ['Food'],
     keywords: ['food', 'cafe', 'lunch', 'dinner', 'breakfast', 'rice', 'curry', 'kottu', 'bakery', 'takeaway'],
     heading: { en: 'Discover local restaurants', si: 'ප්‍රදේශයේ ආපනශාලා සොයාගන්න' },
     intro: { en: 'Places to eat in, take away or book a table.', si: 'කෑමට, රැගෙන යාමට හෝ මේසයක් වෙන්කර ගැනීමට.' },
   },
   {
-    slug: 'clothing', name: 'Clothing', si: 'ඇඳුම් පැළඳුම්', icon: 'clothes', aliases: ['Fashion'],
+    slug: 'clothing', name: 'Clothing', si: 'ඇඳුම් පැළඳුම්', icon: 'clothes', picture: 'Folded clothes and a hanger', aliases: ['Fashion'],
     keywords: ['clothes', 'fashion', 'apparel', 'dress', 'shirt', 'saree', 'tailor', 'tailoring'],
     heading: { en: 'Shop clothing close to home', si: 'ළඟම ඇඳුම් වෙළඳසැල් සොයාගන්න' },
     intro: { en: 'Clothing shops, tailors and boutiques in your town.', si: 'ඔබේ නගරයේ ඇඳුම් වෙළඳසැල් සහ මැහුම් සේවා.' },
   },
   {
-    slug: 'beauty-salons', name: 'Beauty salons', si: 'රූපලාවණ්‍යාගාර', icon: 'beauty',
+    slug: 'beauty-salons', name: 'Beauty salons', si: 'රූපලාවණ්‍යාගාර', icon: 'beauty', picture: 'Lipstick and a compact mirror',
     keywords: ['beauty', 'salon', 'hair', 'facial', 'bridal', 'makeup', 'nails', 'spa'],
     heading: { en: 'Find beauty salons near you', si: 'ඔබ අවට රූපලාවණ්‍යාගාර සොයාගන්න' },
     intro: { en: 'Hair, facials, bridal dressing and more.', si: 'කොණ්ඩා, මුහුණු සත්කාර, මනාලියන් හැඩගැන්වීම සහ තවත් දේ.' },
   },
   {
-    slug: 'grocery-stores', name: 'Grocery stores', si: 'සිල්ලර වෙළඳසැල්', icon: 'grocery',
+    slug: 'grocery-stores', name: 'Grocery stores', si: 'සිල්ලර වෙළඳසැල්', icon: 'grocery', picture: 'Basket of vegetables and bread',
     keywords: ['grocery', 'groceries', 'supermarket', 'vegetables', 'fruit', 'spices', 'kade'],
     heading: { en: 'Find grocery stores near you', si: 'ඔබ අවට සිල්ලර වෙළඳසැල් සොයාගන්න' },
     intro: { en: 'Everyday essentials from shops in your neighbourhood.', si: 'ඔබේ අසල්වැසි කඩෙන් එදිනෙදා අවශ්‍ය දේ.' },
   },
   {
-    slug: 'vehicle-services', name: 'Vehicle services', si: 'වාහන සේවා', icon: 'tuk',
+    slug: 'vehicle-services', name: 'Vehicle services', si: 'වාහන සේවා', icon: 'tuk', picture: 'Car and a wrench',
     keywords: ['vehicle', 'car', 'bike', 'motorbike', 'garage', 'mechanic', 'repair', 'tyre', 'tuk', 'carwash'],
     heading: { en: 'Find vehicle services near you', si: 'ඔබ අවට වාහන සේවා සොයාගන්න' },
     intro: { en: 'Servicing, repairs and washing for cars, bikes and three-wheelers.', si: 'කාර්, බයික් සහ ත්‍රීරෝද රථ සඳහා අලුත්වැඩියා සහ සේවා.' },
   },
   {
-    slug: 'pharmacies', name: 'Pharmacies', si: 'ඔසුසැල්', icon: 'pharmacy',
+    slug: 'pharmacies', name: 'Pharmacies', si: 'ඔසුසැල්', icon: 'pharmacy', picture: 'Medicine bottle and tablets',
     keywords: ['pharmacy', 'medicine', 'medicines', 'prescription', 'drugs'],
     heading: { en: 'Find a pharmacy near you', si: 'ඔබ අවට ඔසුසැලක් සොයාගන්න' },
     intro: { en: 'Medicines and health essentials close by.', si: 'ඖෂධ සහ සෞඛ්‍ය අවශ්‍යතා ළඟින්ම.' },
   },
   {
-    slug: 'doctors-health', name: 'Doctors & Health', si: 'වෛද්‍යවරු සහ සෞඛ්‍ය', icon: 'doctor', scene: 'doctor',
+    slug: 'doctors-health', name: 'Doctors & Health', si: 'වෛද්‍යවරු සහ සෞඛ්‍ය', icon: 'doctor', picture: 'Medical bag and stethoscope', scene: 'doctor',
     keywords: ['doctor', 'doctors', 'health', 'clinic', 'hospital', 'medical', 'channel', 'channeling', 'channelling', 'physician', 'dentist', 'lab'],
     heading: { en: 'Find trusted doctors near you', si: 'ඔබ අවට වෛද්‍යවරයෙකු සොයාගන්න' },
     intro: { en: 'Doctors and clinics by specialty, symptom or town.', si: 'විශේෂඥතාව, රෝග ලක්ෂණ හෝ නගරය අනුව වෛද්‍යවරු සහ සායන.' },
   },
   {
-    slug: 'fitness', name: 'Fitness', si: 'ශාරීරික යෝග්‍යතා', icon: 'fitness',
+    slug: 'fitness', name: 'Fitness', si: 'ශාරීරික යෝග්‍යතා', icon: 'fitness', picture: 'Pair of dumbbells',
     keywords: ['gym', 'yoga', 'workout', 'training', 'trainer', 'zumba'],
     heading: { en: 'Find gyms and fitness near you', si: 'ඔබ අවට ජිම් සහ යෝග්‍යතා මධ්‍යස්ථාන' },
     intro: { en: 'Gyms, trainers and classes in your town.', si: 'ඔබේ නගරයේ ජිම්, පුහුණුකරුවන් සහ පන්ති.' },
   },
   {
-    slug: 'hotels', name: 'Hotels', si: 'හෝටල්', icon: 'hotel',
+    slug: 'hotels', name: 'Hotels', si: 'හෝටල්', icon: 'hotel', picture: 'Hotel bed with a bedside lamp',
     keywords: ['hotel', 'room', 'rooms', 'villa', 'guesthouse', 'resort', 'homestay', 'stay'],
     heading: { en: 'Find a place to stay', si: 'නවාතැනක් සොයාගන්න' },
     intro: { en: 'Hotels, villas and guest houses across Sri Lanka.', si: 'ශ්‍රී ලංකාව පුරා හෝටල්, විලා සහ නවාතැන්.' },
   },
   {
-    slug: 'hardware', name: 'Hardware', si: 'දෘඩාංග', icon: 'hardware',
+    slug: 'hardware', name: 'Hardware', si: 'දෘඩාංග', icon: 'hardware', picture: 'Hammer and screwdriver',
     keywords: ['hardware', 'tools', 'paint', 'cement', 'plumbing', 'building', 'timber'],
     heading: { en: 'Find hardware stores near you', si: 'ඔබ අවට හාඩ්වෙයාර් වෙළඳසැල්' },
     intro: { en: 'Tools, paint and building materials nearby.', si: 'මෙවලම්, තීන්ත සහ ගොඩනැගිලි ද්‍රව්‍ය ළඟින්ම.' },
   },
   {
-    slug: 'electronics', name: 'Electronics', si: 'ඉලෙක්ට්‍රොනික', icon: 'phone',
+    slug: 'electronics', name: 'Electronics', si: 'ඉලෙක්ට්‍රොනික', icon: 'phone', picture: 'Phone and headphones',
     keywords: ['electronic', 'phone', 'mobile', 'laptop', 'computer', 'tv', 'gadgets'],
     heading: { en: 'Find electronics shops near you', si: 'ඔබ අවට ඉලෙක්ට්‍රොනික වෙළඳසැල්' },
     intro: { en: 'Phones, computers, appliances and repairs.', si: 'දුරකථන, පරිගණක, උපකරණ සහ අලුත්වැඩියා.' },

@@ -13,7 +13,7 @@ export const ADMIN_PAGE_SIZE = 50;
 
 export type PublicBusiness = { id: string; district: string | null } & Pick<BusinessDetails, 'name' | 'category' | 'phone' | 'address' | 'town'>
   & Required<Pick<BusinessDetails, 'location' | 'yearEstablished' | 'hours' | 'payments' | 'description' | 'website' | 'logoUrl'>>
-  & Pick<BusinessDetails, 'profileImage' | 'socialLinks' | 'photos' | 'promotions' | 'healthProviderType' | 'doctorSpecialty' | 'doctorQualifications' | 'channelingFee' | 'doctorTreats' | 'doctorHospital'>;
+  & Pick<BusinessDetails, 'profileImage' | 'socialLinks' | 'photos' | 'services' | 'promotions' | 'healthProviderType' | 'doctorSpecialty' | 'doctorQualifications' | 'channelingFee' | 'doctorTreats' | 'doctorHospital'>;
 export type OwnerContact = { name: string; email: string };
 /** Everything a review needs. The password hash is never read for this. */
 export type AdminBusiness = PublicBusiness & {
@@ -51,6 +51,7 @@ export const toPublic = ({ _id, formData: f }: BusinessRecord): PublicBusiness =
   profileImage: f.profileImage ?? null,
   socialLinks: f.socialLinks ?? null,
   photos: f.photos ?? [],
+  services: f.services ?? [],
   promotions: f.promotions ?? [],
   healthProviderType: f.healthProviderType ?? null,
   doctorSpecialty: f.doctorSpecialty ?? null,
@@ -138,13 +139,14 @@ export async function getForOwner(owner: BusinessOwnerRecord): Promise<{ status:
   return record && { status: record.status, business: toPublic(record) };
 }
 
-/** Updates editable profile media, social links, photos, and promotion banners for an approved owner. */
+/** Updates editable profile media, social links, photos, services, and promotion banners for an approved owner. */
 export async function updateForOwner(owner: BusinessOwnerRecord, update: OwnerProfileUpdate): Promise<PublicBusiness | null> {
   await connectToDatabase();
   const set: Record<string, unknown> = {};
   if (update.profileImage !== undefined) set['formData.profileImage'] = update.profileImage;
   if (update.socialLinks !== undefined) set['formData.socialLinks'] = update.socialLinks;
   if (update.photos !== undefined) set['formData.photos'] = update.photos;
+  if (update.services !== undefined) set['formData.services'] = update.services;
   if (update.promotions !== undefined) set['formData.promotions'] = update.promotions;
   const record = await Business.findOneAndUpdate(
     { _id: owner.businessId, status: 'approved' },
@@ -152,6 +154,20 @@ export async function updateForOwner(owner: BusinessOwnerRecord, update: OwnerPr
     { returnDocument: 'after' },
   ).lean<BusinessRecord>();
   return record && toPublic(record);
+}
+
+/**
+ * Sets or removes the logo of the signed-in owner's approved business. Also gives back the public ID of the logo it
+ * replaced, so the caller can remove that file once nothing shows it any more.
+ */
+export async function setLogoForOwner(owner: BusinessOwnerRecord, logo: StoredLogo | null): Promise<{ business: PublicBusiness; replaced: string | null } | null> {
+  await connectToDatabase();
+  const before = await Business.findOneAndUpdate(
+    { _id: owner.businessId, status: 'approved' },
+    { $set: { 'formData.logoUrl': logo?.url ?? null, 'formData.logoPublicId': logo?.publicId ?? null } },
+    { returnDocument: 'before' },
+  ).lean<BusinessRecord>();
+  return before && { business: { ...toPublic(before), logoUrl: logo?.url ?? null }, replaced: before.formData.logoPublicId ?? null };
 }
 
 export async function listForAdmin(status: BusinessStatus | undefined, page: number) {

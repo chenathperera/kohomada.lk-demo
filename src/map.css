@@ -112,4 +112,3 @@
   .split-view .map-shell { position: relative; top: 0; order: -1; height: 340px; min-height: 0; }
   .map-only .map-shell { height: 460px; }
 }
-.split-view .business-card .photo { aspect-ratio: 16 / 10; }

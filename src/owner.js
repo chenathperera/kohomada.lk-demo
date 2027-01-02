@@ -1,8 +1,9 @@
 // Business registration, owner sign-in and the owner's dashboard. app.js starts this with its shared helpers.
 import { DEFAULT_TOWN, DISTRICT_NAMES, DISTRICT_OF } from '../config/locations';
-import { DESCRIPTION_MAX, LOGO_MAX_BYTES, LOGO_TYPES } from '../config/registration';
+import { DESCRIPTION_MAX, LOGO_MAX_BYTES, LOGO_TYPES, SERVICE_NAME_MAX, SERVICES_MAX } from '../config/registration';
 import { formatHours, formatTime } from '../lib/hours';
 import { formatPhone } from '../lib/phone';
+import { fill } from './core.js';
 import { initVacancies } from './vacancies.js';
 
 // Only remembers which page to open first ("registered" or "signed-in"). Access is always decided by the server.
@@ -345,6 +346,9 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     const { status, body } = await send('/api/owner/business');
     if (status === 200) {
       business = body.business;
+      logoMessage = null;
+      servicesFailed = false;
+      servicesForm.reset();
       saveHint('signed-in');
       renderDashboard();
       setDashTab(activeDashTab);
@@ -389,7 +393,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     ['rfHours', b.hours && formatHours(b.hours, hoursText())],
     ['rfPhone', formatPhone(b.phone)], ['rfAddress', b.address], ['rfTown', b.town],
     ['rfPayments', b.payments.map(name => t(`pay:${name}`)).join(', ')], ['rfYear', b.yearEstablished],
-    ['rfWebsite', b.website], ['rfDescription', b.description],
+    ['dashServices', b.services?.join(', ')], ['rfWebsite', b.website], ['rfDescription', b.description],
   ];
   const tasks = ['dashTask1', 'dashTask2', 'dashTask3'];
   function renderTasks() {
@@ -409,15 +413,16 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     if (!business) return;
     const b = business, initials = b.name.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
     $('#dashBizHeading').textContent = $('#dashBizName').textContent = b.name;
-    const avatarSrc = b.profileImage || b.logoUrl;
+    const avatarSrc = b.logoUrl || b.profileImage;
     $('#dashBizLogo').innerHTML = avatarSrc ? `<img src="${esc(avatarSrc)}" alt="">` : esc(initials);
     $('#dashBizLoc').textContent = [b.town, DISTRICT_OF[b.town]].filter(Boolean).join(', ');
     const hasSocial = Boolean(b.socialLinks && Object.values(b.socialLinks).some(Boolean));
-    const parts = [b.description, b.hours, b.payments.length, b.yearEstablished, b.website || hasSocial, avatarSrc, b.photos?.length, b.promotions?.length];
+    const parts = [b.description, b.hours, b.payments.length, b.yearEstablished, b.website || hasSocial, b.logoUrl, b.profileImage, b.services?.length, b.photos?.length, b.promotions?.length];
     const complete = Math.round(parts.filter(Boolean).length / parts.length * 100);
     $('#dashCompTitle').textContent = t('dashComplete').replace('{percent}', complete);
     $('#dashCompBar').style.width = `${complete}%`;
     renderTasks();
+    renderLogoEditor();
     renderProfileEditor();
     renderPromoEditor();
   }
@@ -466,6 +471,73 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     return false;
   }
 
+  /* The logo has an address of its own: the server keeps the file in Cloudinary, as it does at registration. */
+  const logoPreview = $('#dashLogoPreview'), dashLogoInput = $('#dashLogoInput'), logoChoose = $('#dashLogoChoose'), dashLogoRemove = $('#dashLogoRemove'), logoStatus = $('#dashLogoStatus');
+  let logoBusy = false, logoMessage = null; // [translation key, whether it is an error]
+  function renderLogoEditor() {
+    const message = logoMessage ?? (logoReady ? null : ['dashLogoSoon', false]), label = $('span', logoChoose);
+    if (!logoBusy) logoPreview.innerHTML = business.logoUrl ? `<img src="${esc(business.logoUrl)}" alt="${esc(fill('logoAlt', { name: business.name }))}">` : `<span>${esc(t('dashLogoNone'))}</span>`;
+    logoPreview.setAttribute('aria-busy', String(logoBusy));
+    label.dataset.i18n = business.logoUrl ? 'dashLogoReplace' : 'dashLogoUpload';
+    label.textContent = t(label.dataset.i18n);
+    logoChoose.disabled = logoBusy || !logoReady;
+    dashLogoRemove.disabled = logoBusy;
+    dashLogoRemove.hidden = !business.logoUrl;
+    logoStatus.textContent = message ? t(message[0]) : '';
+    logoStatus.classList.toggle('is-error', Boolean(message?.[1]));
+  }
+  const showLogoMessage = (key, failed = false) => { logoMessage = [key, failed]; if (business) renderLogoEditor(); };
+  /** Saves a new logo, or removes the one that is there when no file is given. */
+  async function saveOwnerLogo(file) {
+    if (logoBusy || !business) return;
+    let preview = '';
+    logoBusy = true;
+    const body = new FormData();
+    if (file) {
+      body.set('data', '{}');
+      body.set('logo', file);
+      preview = URL.createObjectURL(file);
+      logoPreview.innerHTML = `<img src="${preview}" alt="">`;
+    }
+    showLogoMessage(file ? 'dashLogoSaving' : 'dashLogoRemoving');
+    const { status, body: reply } = await send('/api/owner/business/logo', file ? { method: 'POST', body } : { method: 'DELETE' }, 90); // a logo can take a while on mobile data
+    logoBusy = false;
+    URL.revokeObjectURL(preview);
+    if (status === 200 && business) {
+      business = reply.business;
+      logoMessage = [file ? 'dashLogoSaved' : 'dashLogoRemoved', false];
+      renderDashboard();
+      listingChanged();
+    } else showLogoMessage({ 400: 'errLogo', 401: 'dashNeedsLogin', 413: 'errLogo', 429: 'dashLogoTooMany' }[status] ?? 'dashLogoFailed', true);
+    if (document.activeElement === document.body) logoChoose.focus({ preventScroll: true }); // the button that was pressed went off or away
+  }
+  logoChoose.onclick = () => dashLogoInput.click();
+  dashLogoRemove.onclick = () => saveOwnerLogo(null);
+  dashLogoInput.onchange = () => {
+    const file = dashLogoInput.files[0];
+    dashLogoInput.value = '';
+    if (!file) return;
+    if (LOGO_TYPES.includes(file.type) && file.size <= LOGO_MAX_BYTES) saveOwnerLogo(file); else showLogoMessage('errLogo', true);
+  };
+
+  const servicesForm = $('#dashServicesForm'), servicesInput = $('#dashServices'), servicesError = $('#dashServicesError');
+  let servicesFailed = false;
+  function renderServices() {
+    $('#dashServicesHint').textContent = fill('dashServicesHint', { max: SERVICES_MAX });
+    servicesInput.defaultValue = (business.services ?? []).join(', '); // leaves text alone that is typed but not saved yet
+    servicesInput.setAttribute('aria-invalid', String(servicesFailed));
+    servicesError.hidden = !servicesFailed;
+    servicesError.textContent = servicesFailed ? fill('dashServicesError', { max: SERVICES_MAX, length: SERVICE_NAME_MAX }) : '';
+  }
+  servicesInput.oninput = () => { servicesFailed = false; renderServices(); };
+  servicesForm.onsubmit = async event => {
+    event.preventDefault();
+    const services = servicesInput.value.split(',').map(name => name.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    servicesFailed = services.length > SERVICES_MAX || services.some(name => name.length < 2 || name.length > SERVICE_NAME_MAX);
+    renderServices();
+    if (!servicesFailed && await saveOwnerMedia({ services }, t('dashServicesSaved'))) servicesForm.reset(); // shows what was stored
+  };
+
   const profileImgPreview = $('#dashProfileImgPreview'), profileImgInput = $('#dashProfileImgInput'), profileImgRemove = $('#dashProfileImgRemove');
   const socialForm = $('#dashSocialForm'), galleryInput = $('#dashGalleryInput'), galleryGrid = $('#dashGalleryGrid');
   const promoForm = $('#dashPromoForm'), promoBannerInput = $('#dashPromoBannerInput'), promoBannerPreview = $('#dashPromoBannerPreview'), promoBannerClear = $('#dashPromoBannerClear'), promoList = $('#dashPromoList');
@@ -473,6 +545,7 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
 
   function renderProfileEditor() {
     if (!business) return;
+    renderServices();
     if (profileImgPreview) {
       profileImgPreview.innerHTML = business.profileImage
         ? `<img src="${esc(business.profileImage)}" alt="${esc(business.name)} profile image">`
@@ -488,12 +561,21 @@ export function initOwner({ $, $$, esc, t, catLabel, hoursText, toast, openModal
     if (galleryGrid) {
       const photos = business.photos || [];
       galleryGrid.innerHTML = photos.length
-        ? photos.map((src, idx) => `<div class="dash-gallery-item"><img src="${esc(src)}" alt="Business photo ${idx + 1}"><button type="button" class="dash-remove-chip" data-remove-photo="${idx}" aria-label="Remove photo">&times;</button></div>`).join('')
+        ? photos.map((src, idx) => `<div class="dash-gallery-item"><img src="${esc(src)}" alt="Business photo ${idx + 1}"><button type="button" class="dash-remove-chip" data-remove-photo="${idx}" aria-label="Remove photo">&times;</button>${photos.length > 1 ? `<div class="dash-gallery-move">${[[-1, 'dashPhotoEarlier'], [1, 'dashPhotoLater']].map(([by, key]) => `<button type="button" data-move-photo="${idx}" data-by="${by}" aria-label="${esc(fill(key, { number: idx + 1 }))}"${photos[idx + by] ? '' : ' disabled'}><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg></button>`).join('')}</div>` : ''}</div>`).join('')
         : '<p class="dash-empty-note">No photos added yet. Upload photos to enable the Photos tab on your public profile.</p>';
       $$('[data-remove-photo]', galleryGrid).forEach(btn => btn.onclick = async () => {
         const idx = Number(btn.dataset.removePhoto);
         const next = (business.photos || []).filter((_, i) => i !== idx);
         await saveOwnerMedia({ photos: next }, 'Photo removed');
+      });
+      $$('[data-move-photo]', galleryGrid).forEach(button => button.onclick = async () => {
+        const from = Number(button.dataset.movePhoto), to = from + Number(button.dataset.by), next = [...business.photos];
+        [next[from], next[to]] = [next[to], next[from]];
+        $$('[data-move-photo]', galleryGrid).forEach(other => { other.disabled = true; });
+        const saved = await saveOwnerMedia({ photos: next }, t('dashPhotosOrdered'));
+        if (!saved) renderProfileEditor();
+        const buttons = $$(`[data-move-photo="${saved ? to : from}"]:enabled`, galleryGrid); // the grid was drawn again, so the focus goes back to the same photo
+        (buttons.find(other => other.dataset.by === button.dataset.by) ?? buttons[0])?.focus({ preventScroll: true });
       });
     }
   }

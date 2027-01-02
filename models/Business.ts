@@ -42,6 +42,8 @@ export interface BusinessDetails {
   profileImage?: string | null;
   socialLinks?: SocialLinks | null;
   photos?: string[];
+  /** Short names of what the business offers, such as "Haircuts". Written by the owner in the dashboard. */
+  services?: string[];
   promotions?: PromotionBanner[];
   healthProviderType?: string | null;
   slmcNumber?: string | null;
